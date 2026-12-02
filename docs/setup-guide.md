@@ -14,7 +14,7 @@ Order: get your SOCRadar API key and Company ID (1), deploy (2), check the deplo
 | `SocradarApiKey` | Azure deployment form | SOCRadar platform > API Management, a **Company** key | 1.0, 1.1 |
 | `CompanyId` | Azure deployment form | SOCRadar platform, the number after `/company/` in the API reference examples | 1.2 |
 
-You need Owner or User Access Administrator on the resource group: the deployment creates role assignments.
+On the resource group, you need either Owner or both Contributor and User Access Administrator. The deployment creates resources and role assignments.
 The deployment takes about 1-2 minutes. With default minute polling and open alarms available, the first alarms can appear about 3 to 6 minutes later, and the first incidents in Microsoft Sentinel about 20 to 30 minutes after that.
 
 ## 1.0 SOCRadar platform: API Management
@@ -57,7 +57,7 @@ Check the subscription. Leave every field you are not told to change.
 13. Review the optional Import settings:
     - `ImportDailyHour` defaults to `Keep`. It keeps a supported daily schedule on redeployment and otherwise uses minute polling. `Off` selects minute polling explicitly. `PollingIntervalMinutes` defaults to `5` and also applies to Sync.
     - To run Import in one hour each day, select `0` to `23` and set `ImportTimeZone` (default `GMT Standard Time`). For example, `12` schedules runs at 12:00, 12:05 and every five minutes through 12:55 in that time zone.
-    - `InitialLookbackMinutes` defaults to `600` and accepts `10` to `10080` (7 days). It sets the lookback when no checkpoint exists. Daily Import uses at least `1515` minutes.
+    - `InitialLookbackMinutes` defaults to `600` and accepts `10` to `10080` (7 days). When no checkpoint exists, it sets the lookback, with a minimum of `1515` minutes for daily Import.
     - Leave `IncidentMode` at its default, `AlertBacked`, for the Defender incident flow in this guide.
 14. **Review + create**, then **Create**. Takes 1-2 minutes.
 
