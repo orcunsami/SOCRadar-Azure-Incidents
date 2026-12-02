@@ -147,6 +147,8 @@ class ImportDailyHourTests(unittest.TestCase):
         }
         implicit_minutes = dict(daily, startTime="2020-01-01T08:30:00", schedule={"hours": [8]})
         empty_minutes = dict(implicit_minutes, schedule={"hours": [8], "minutes": []})
+        hour_only = {"frequency": "Day", "interval": 1, "schedule": {"hours": [8]}}
+        slots_without_start = dict(hour_only, schedule={"hours": [8], "minutes": [30, 45]})
         for path, workflow in IMPORT_TEMPLATES:
             template = json.loads((ROOT / path).read_text())
             reader = next(resource for resource in template["resources"]
@@ -169,6 +171,8 @@ class ImportDailyHourTests(unittest.TestCase):
                 (daily, daily, 16),
                 (implicit_minutes, implicit_minutes, 16),
                 (empty_minutes, empty_minutes, 16),
+                (hour_only, hour_only, 16),
+                (slots_without_start, slots_without_start, 16),
                 (None, fallback, 48),
                 ({}, fallback, 48),
                 ({"frequency": "Minute", "interval": 17}, fallback, 48),
