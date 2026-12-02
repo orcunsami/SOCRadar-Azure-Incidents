@@ -64,6 +64,8 @@ for rel in FILES:
         if resource["type"] != "Microsoft.Resources/deployments":
             continue
         inner = resource["properties"]["template"]["resources"]
+        if isinstance(inner, dict):
+            inner = inner.values()
         for assignment in inner:
             if assignment["type"] != "Microsoft.Authorization/roleAssignments":
                 continue

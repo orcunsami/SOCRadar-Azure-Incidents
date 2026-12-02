@@ -333,7 +333,7 @@ for path, template in ((ROOT, root), (IMPORT, import_pb)):
     check(wired.get("IncidentMode", {}).get("value") == "[parameters('IncidentMode')]",
           f"{label}: IncidentMode is not wired into the import workflow")
     cap = wired.get("AlertBackedMaxNewPerRun", {}).get("value", "")
-    check(cap == "[div(48, add(div(10, if(equals(parameters('ImportDailyHour'), 'Off'), parameters('PollingIntervalMinutes'), 5)), 1))]",
+    check(cap == "[div(48, add(div(10, if(if(equals(parameters('ImportDailyHour'), 'Keep'), empty(reference(variables('ImportScheduleReaderName')).outputs.recurrence.value), equals(parameters('ImportDailyHour'), 'Off')), parameters('PollingIntervalMinutes'), 5)), 1))]",
           f"{label}: AlertBackedMaxNewPerRun formula changed: {cap}")
 
 # Root alone deploys the alarms table: the rule PUT validates the query against the workspace

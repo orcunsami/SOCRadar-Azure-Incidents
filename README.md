@@ -177,9 +177,9 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 | `WorkspaceResourceGroup` | deployment RG | Set if workspace is in a different RG. Changes what gets deployed -- see [Cross-Region / Cross-RG](#cross-region--cross-rg) |
 | `DeployNewWorkspace` | `false` | `false` requires the workspace to exist and fails on a misspelled name before anything is created. `true` creates `WorkspaceName` when it does not exist yet; an existing workspace of that name is left as it is: the workspace resource states no settings, and a live check found tags, pricing tier, retention, daily cap and feature flags unchanged after redeploying. Ignored when `WorkspaceResourceGroup` is not the deployment RG. With `true`, an existing workspace in a region other than `WorkspaceLocation` fails with `InvalidResourceLocation` and nothing is created -- set `WorkspaceLocation` to its region. |
 | `SentinelRoleLevel` | `Responder` | `Responder` (least-privilege) or `Contributor`. Does not apply to the Import identity while `EnableIoCEnrichment` is `true`: it gets Contributor so it can add entities. Sync stays on this role |
-| `PollingIntervalMinutes` | `5` | Polling interval (1-60) for Sync and for Import when `ImportDailyHour` is `Off`. Also sets the floor of the import lookback |
-| `ImportDailyHour` | `Off` | Set an hour from `0` to `23` to run Import every five minutes within that hour |
-| `ImportTimeZone` | `GMT Standard Time` | Windows time zone for the selected Import hour. The default follows UK local time |
+| `PollingIntervalMinutes` | `5` | Polling interval (1-60) for Sync and for minute-based Import. Also sets the floor of the import lookback |
+| `ImportDailyHour` | `Keep` | Keep a supported daily Import schedule. Select `Off` for minute polling or `0` to `23` for a new daily hour |
+| `ImportTimeZone` | `GMT Standard Time` | Windows time zone for a newly selected Import hour. The default follows UK local time |
 | `InitialLookbackMinutes` | `600` | Lookback window when there is no checkpoint yet (10 hours). 10 to 10080 |
 | `ImportAllStatuses` | `false` | `true` imports RESOLVED / FALSE_POSITIVE / MITIGATED too, as already-closed incidents -- see [Importing closed alarms](#importing-closed-alarms) |
 | `IncidentMode` | `AlertBacked` | `AlertBacked` writes the alarms to `SOCRadar_Alarms_CL` and a scheduled analytics rule raises one alert and one incident per alarm, which is what makes them show up in the Microsoft Defender portal. `Direct` creates the incidents from the import Logic App; they never reach the Defender portal, and it is the only value that works when the workspace is in another resource group -- see [Incident mode](#incident-mode) |
@@ -195,10 +195,11 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 For example, select `12` to run Import from 12:00 to 12:55 in the selected time zone.
 Import only takes OPEN alarms when `ImportAllStatuses` is `false` (the default).
 If the daily window always ends before 09:00 UTC, the five-day rescan does not run.
-With no checkpoint, daily Import reads at least 25 hours and 15 minutes. A larger `InitialLookbackMinutes`
-value still applies.
-Select the hour and time zone on each deployment. Redeploying resets schedule changes
-made directly in the Logic App.
+`Keep` preserves a once-a-day schedule with one hour and minute slots at least five minutes apart,
+including its time zone. On a first install, with minute polling, or with an unsupported schedule
+such as weekly or multiple hours, it uses `PollingIntervalMinutes`. An explicit `Off` or hour overrides
+the current schedule. With no checkpoint, daily Import reads back at least 25 hours and 15 minutes.
+A larger `InitialLookbackMinutes` value still applies.
 
 ## Existing installations
 
@@ -556,8 +557,9 @@ What is different in `AlertBacked`:
   deploy without it.
 - De-duplication is an `alarm-<id>` row per ingested alarm in the checkpoint table, not the
   incident list. The rows stay (one per alarm ever ingested) and cost next to nothing.
-- The import writes at most `48 / (10 / PollingIntervalMinutes + 1)` new alarms per run (16 at
-  the default 5 minutes) and holds the checkpoint when it hits that cap, so a backlog drains
+- In minute mode, Import writes at most `48 / (10 / PollingIntervalMinutes + 1)` new alarms per run
+  (16 at the default 5 minutes). Daily mode also caps each run at 16. Import holds the checkpoint
+  when it hits the cap, so a backlog drains
   over the following runs instead of landing in one rule run. The reason is a documented
   platform limit: a rule run with more than 50 customised values drops every customised title
   and severity for that run (a 58-row run kept them in our test, so read the cap as a guard,
@@ -624,7 +626,7 @@ What is different in `AlertBacked`:
   the table, but the rule only fires on `OPEN`.
 - The IoC entity enrichment reaches these incidents on the next import run, through the same
   title match it uses for Direct incidents.
-- `PollingIntervalMinutes` below 5 lowers the per-run cap (4 at 1 minute) rather than the
+- In minute mode, `PollingIntervalMinutes` below 5 lowers the per-run cap (4 at 1 minute) rather than the
   rule interval, which cannot go below 5.
 
 Switching an existing install from `Direct` to `AlertBacked` re-ingests the alarms in the import

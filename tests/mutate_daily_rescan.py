@@ -86,6 +86,10 @@ MUTATIONS = [
     ("the 7-day clamp removed", lookback("10080", "100800")),
     ("the first daily window loses its margin", initial_window("1515", "1440")),
     ("the first daily window is applied in Off", initial_window("'Off'", "'8'")),
+    ("Keep loses the daily lookback for a retained schedule",
+     initial_window("empty(reference(variables('ImportScheduleReaderName')).outputs.recurrence.value)", "true()")),
+    ("Keep applies the daily lookback on a first install",
+     initial_window("empty(reference(variables('ImportScheduleReaderName')).outputs.recurrence.value)", "equals(parameters('ImportDailyHour'), 'Off')")),
     ("the User-Agent dropped from the page call", drop_user_agent),
     ("the User-Agent dropped from the backfill call", drop_backfill_user_agent),
     ("a parameter that exposes the rescan", rescan_parameter),
@@ -106,6 +110,8 @@ for label, edit in MUTATIONS:
     try:
         os.makedirs(os.path.join(work, "tests"))
         shutil.copy(os.path.join(REPO, TEST), os.path.join(work, TEST))
+        helper = os.path.join("tests", "test_import_daily_hour.py")
+        shutil.copy(os.path.join(REPO, helper), os.path.join(work, helper))
         for rel in FILES:
             dest = os.path.join(work, rel)
             os.makedirs(os.path.dirname(dest), exist_ok=True)

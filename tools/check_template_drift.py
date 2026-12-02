@@ -166,9 +166,10 @@ def unbounded_result_payloads(template):
 
 def main():
     root = load(ROOT)
+    standalone = load(IMPORT)
     root_import = workflow_actions(root, want_sync=False)
     root_sync = workflow_actions(root, want_sync=True)
-    mod_import = workflow_actions(load(IMPORT))
+    mod_import = workflow_actions(standalone)
     mod_sync = workflow_actions(load(SYNC))
 
     failures = []
@@ -192,6 +193,22 @@ def main():
     for name in ("Determine_Lookback", "Extract_Existing_IDs", "Calculate_Epoch_Start",
                  "Build_Labels", "Build_Tags"):
         compare(name, action_field(root_import, name, "inputs"), action_field(mod_import, name, "inputs"))
+
+    combined_workflow, standalone_workflow = (
+        next(resource["properties"] for resource in template["resources"]
+             if "Determine_Lookback" in resource.get("properties", {}).get("definition", {}).get("actions", {}))
+        for template in (root, standalone)
+    )
+    compare("Import Recurrence", combined_workflow["definition"]["triggers"]["Recurrence"],
+            standalone_workflow["definition"]["triggers"]["Recurrence"])
+    for parameter in ("AlertBackedMaxNewPerRun", "InitialLookbackMinutes"):
+        compare(parameter, combined_workflow["parameters"][parameter], standalone_workflow["parameters"][parameter])
+    combined_reader, standalone_reader = (
+        next(resource["properties"]["template"] for resource in template["resources"]
+             if resource["name"] == "[variables('ImportScheduleReaderName')]")
+        for template in (root, standalone)
+    )
+    compare("Import schedule reader", combined_reader, standalone_reader)
 
     # The checkpoint is what decides how far back a run looks. A one-sided change to its
     # URI, its body or the run-start stamp puts the two copies on different windows, and

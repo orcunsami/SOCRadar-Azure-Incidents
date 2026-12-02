@@ -25,6 +25,8 @@ import re
 import sys
 from datetime import datetime, timedelta
 
+from test_import_daily_hour import evaluate as evaluate_arm
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = [os.path.join(REPO, "azuredeploy.json")] + sorted(
     glob.glob(os.path.join(REPO, "Playbooks", "SOCRadar-Alarm-Import", "azuredeploy.json")))
@@ -119,7 +121,6 @@ def evaluate(expression, now, checkpoint, params):
             "parameters": lambda n: params[n],
             "coalesce": lambda *xs: next((x for x in xs if x is not None), None),
             "empty": lambda x: x in (None, "", {}, []),
-            "equals": lambda x, y: x == y,
             "min": lambda *xs: min(xs), "max": lambda *xs: max(xs),
             "add": lambda x, y: x + y, "sub": lambda x, y: x - y,
             "mul": lambda x, y: x * y, "div": lambda x, y: x // y,
@@ -198,9 +199,17 @@ for path in FILES:
 
     workflow = next(resource for resource in template["resources"] if is_import_app(resource))
     binding = workflow["properties"]["parameters"]["InitialLookbackMinutes"]["value"]
-    for mode, supplied, expected in (("Off", 600, 600), ("8", 600, 1515), ("8", 2100, 2100), ("12", 10080, 10080)):
+    initial_cases = (
+        ("Off", None, 600, 600), ("8", None, 600, 1515),
+        ("8", None, 2100, 2100), ("12", None, 10080, 10080),
+        ("Keep", {}, 600, 600), ("Keep", {"frequency": "Day"}, 600, 1515),
+    )
+    for mode, existing, supplied, expected in initial_cases:
         now = day(8, 0)
-        effective = evaluate(binding[1:-1], now, {}, {"ImportDailyHour": mode, "InitialLookbackMinutes": supplied})
+        values = {"ImportDailyHour": mode, "InitialLookbackMinutes": supplied}
+        if mode == "Keep":
+            values["ExistingRecurrence"] = existing
+        effective = evaluate_arm(binding, values)
         got = evaluate(expression, now, {}, {**PARAMS, "InitialLookbackMinutes": effective})
         check(got == expected, f"{rel(path)}: initial lookback {mode}/{supplied}: expected {expected}, got {got}")
         got = evaluate(expression, now, {"LastRunUtc": stamp(day(8, 55, back=1))}, {**PARAMS, "InitialLookbackMinutes": effective})

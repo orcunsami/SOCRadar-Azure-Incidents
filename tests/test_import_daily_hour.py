@@ -1,6 +1,7 @@
 """Exercise recurrence and the alarm cap in both Import templates."""
 
 import ast
+from functools import reduce
 import json
 from pathlib import Path
 import unittest
@@ -13,30 +14,69 @@ IMPORT_TEMPLATES = (
 START = "2026-01-01T23:49:12.123Z"
 
 
-def evaluate(expression, parameters):
-    """Evaluate the small set of ARM functions used by the recurrence."""
+def evaluate(expression, parameters, extra_functions=None):
+    """Evaluate the ARM expressions for the schedule and alarm cap."""
     functions = {
+        "and": lambda *args: all(args),
+        "not": lambda value: not value,
+        "true": lambda: True,
         "equals": lambda left, right: left == right,
         "parameters": parameters.__getitem__,
+        "variables": lambda name: name,
+        "reference": lambda name, *args: parameters["ExistingWorkflow"] if name == "workflow" else
+        {"outputs": {"recurrence": {"value": parameters["ExistingRecurrence"]}}},
         "createObject": lambda *args: dict(zip(args[::2], args[1::2], strict=True)),
         "createArray": lambda *args: list(args),
+        "coalesce": lambda *args: next((arg for arg in args if arg is not None), None),
+        "tryGet": lambda value, key: (value or {}).get(key),
+        "array": lambda value: value if isinstance(value, list) else [value],
+        "empty": lambda value: not value,
+        "length": len,
+        "json": json.loads,
+        "range": lambda start, count: list(range(start, start + count)),
+        "contains": lambda container, value: value in container,
+        "intersection": lambda left, right: sorted(set(left).intersection(right)),
+        "first": lambda array: array[0],
+        "sort": lambda values, compare: sorted(values),
+        "reduce": lambda values, initial, combine: reduce(combine, values, initial),
+        "union": lambda first, later: first | later,
         "add": lambda left, right: left + right,
+        "sub": lambda left, right: left - right,
         "div": lambda left, right: left // right,
+        "less": lambda left, right: left < right,
+        "greaterOrEquals": lambda left, right: left >= right,
         "int": int,
+        "max": max,
+        "concat": lambda *parts: "".join(map(str, parts)),
     }
+    functions.update(extra_functions or {})
 
-    def visit(node):
+    def visit(node, bindings):
         if isinstance(node, ast.Constant):
             return node.value
-        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+        if isinstance(node, ast.Attribute):
+            return visit(node.value, bindings)[node.attr]
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            return -visit(node.operand, bindings)
+        if not isinstance(node, ast.Call):
             raise ValueError("unexpected ARM expression")
-        name = node.func.id
+        name = ast.unparse(node.func)
         if name == "arm_if":
             condition, then, otherwise = node.args
-            return visit(then if visit(condition) else otherwise)
-        return functions[name](*(visit(arg) for arg in node.args))
+            return visit(then if visit(condition, bindings) else otherwise, bindings)
+        if name == "arm_lambda":
+            *names, body = node.args
+            return lambda *values: visit(body, bindings | dict(zip((arg.value for arg in names), values, strict=True)))
+        if name == "lambdaVariables":
+            return bindings[node.args[0].value]
+        return functions[name](*(visit(arg, bindings) for arg in node.args))
 
-    return visit(ast.parse(expression[1:-1].replace("if(", "arm_if("), mode="eval").body)
+    body = expression[1:-1]
+    for keyword in ("if", "lambda", "and", "not"):
+        body = body.replace(f"{keyword}(", f"arm_{keyword}(")
+    functions["arm_and"] = functions.pop("and")
+    functions["arm_not"] = functions.pop("not")
+    return visit(ast.parse(body, mode="eval").body, {})
 
 
 def workflow_properties(template, workflow_name):
@@ -57,8 +97,8 @@ class ImportDailyHourTests(unittest.TestCase):
             template = json.loads((ROOT / path).read_text())
             params = template["parameters"]
             hour = params["ImportDailyHour"]
-            self.assertEqual(hour["defaultValue"], "Off")
-            self.assertEqual(hour["allowedValues"], ["Off", *map(str, range(24))])
+            self.assertEqual(hour["defaultValue"], "Keep")
+            self.assertEqual(hour["allowedValues"], ["Keep", "Off", *map(str, range(24))])
             self.assertEqual(params["ImportTimeZone"]["defaultValue"], "GMT Standard Time")
             expression = recurrence(template, workflow)
             for setting in ("Off", "12", "0"):
@@ -88,6 +128,59 @@ class ImportDailyHourTests(unittest.TestCase):
                         self.assertEqual(evaluate(expression, {
                             "ImportDailyHour": hour, "PollingIntervalMinutes": polling,
                         }), expected)
+
+    def test_keep_preserves_only_supported_daily_schedules(self):
+        daily = {
+            "frequency": "Day", "interval": 1, "timeZone": "Turkey Standard Time",
+            "startTime": "2020-01-01T00:00:00", "schedule": {"hours": [14], "minutes": [10, 25, 55]},
+        }
+        for path, workflow in IMPORT_TEMPLATES:
+            template = json.loads((ROOT / path).read_text())
+            reader = next(resource for resource in template["resources"]
+                          if resource["name"] == "[variables('ImportScheduleReaderName')]")
+            self.assertNotIn("languageVersion", template)
+            self.assertEqual(reader["condition"], "[equals(parameters('ImportDailyHour'), 'Keep')]")
+            self.assertEqual(reader["properties"]["expressionEvaluationOptions"], {"scope": "inner"})
+            nested = reader["properties"]["template"]
+            self.assertEqual(nested["languageVersion"], "2.0")
+            existing = nested["resources"]["workflow"]
+            self.assertIs(existing["existing"], True)
+            self.assertEqual(existing["@options"], {"nullIfNotFound": []})
+            read = nested["functions"][0]["members"]["keep"]["output"]["value"]
+            output = nested["outputs"]["recurrence"]["value"]
+            props = workflow_properties(template, workflow)
+            cap = props["parameters"]["AlertBackedMaxNewPerRun"]["value"]
+            initial = props["parameters"]["InitialLookbackMinutes"]["value"]
+            fallback = {"frequency": "Minute", "interval": 60, "startTime": START}
+            cases = (
+                (daily, daily, 16),
+                (None, fallback, 48),
+                ({}, fallback, 48),
+                ({"frequency": "Minute", "interval": 17}, fallback, 48),
+                (dict(daily, frequency="Week"), fallback, 48),
+                (dict(daily, interval=2), fallback, 48),
+                (dict(daily, schedule={"hours": [14, 15], "minutes": [10]}), fallback, 48),
+                (dict(daily, schedule={"hours": [14], "minutes": [10, 12]}), fallback, 48),
+                (dict(daily, schedule={"hours": [14], "minutes": [10, 10]}), fallback, 48),
+            )
+            for current, desired, limit in cases:
+                with self.subTest(template=path, current=current):
+                    resource = None if current is None else {"properties": {"definition": {"triggers": {
+                        "Recurrence": {"recurrence": current},
+                    }}}}
+                    kept = evaluate(output, {"ExistingWorkflow": resource}, {
+                        "schedule.keep": lambda recurrence: evaluate(read, {"recurrence": recurrence}),
+                    })
+                    values = {"ImportDailyHour": "Keep", "ImportTimeZone": "GMT Standard Time",
+                              "PollingIntervalMinutes": 60, "_triggerStartTime": START,
+                              "ExistingRecurrence": kept, "InitialLookbackMinutes": 600}
+                    self.assertEqual(evaluate(recurrence(template, workflow), values), desired)
+                    self.assertEqual(evaluate(cap, values), limit)
+                    expected = 1515 if desired["frequency"] == "Day" else 600
+                    self.assertEqual(evaluate(initial, values), expected)
+                    self.assertEqual(evaluate(initial, dict(values, InitialLookbackMinutes=2300)), 2300)
+                    if "initialLookback" in template["outputs"]:
+                        self.assertEqual(evaluate(template["outputs"]["initialLookback"]["value"], values), f"{expected} minutes")
 
     def test_sync_keeps_its_minute_recurrence(self):
         paths = (

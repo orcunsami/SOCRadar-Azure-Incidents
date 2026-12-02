@@ -52,13 +52,13 @@
         },
         "ImportDailyHour": {
             "type": "string",
-            "defaultValue": "Off",
+            "defaultValue": "Keep",
             "allowedValues": [
-                "Off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11",
+                "Keep", "Off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11",
                 "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23"
             ],
             "metadata": {
-                "description": "Off keeps the polling interval. Select an hour (0-23) to run Import every five minutes during that hour."
+                "description": "Keep preserves a supported daily schedule, or uses the polling interval. Off uses the polling interval. Select an hour (0-23) for a new daily schedule."
             }
         },
         "ImportTimeZone": {
@@ -186,6 +186,7 @@
     "variables": {
         "SentinelConnectionName": "azuresentinel-socradar-shared",
         "ImportPlaybookName": "SOCRadar-Alarm-Import",
+        "ImportScheduleReaderName": "[concat('read-import-schedule-', uniqueString(deployment().name, variables('ImportPlaybookName')))]",
         "SyncPlaybookName": "SOCRadar-Alarm-Sync",
         "AuditTableName": "SOCRadarAuditLog_CL",
         "AuditDcrName": "SOCRadar-Audit-DCR",
@@ -995,6 +996,73 @@
             ]
         },
         {
+            "condition": "[equals(parameters('ImportDailyHour'), 'Keep')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2022-09-01",
+            "name": "[variables('ImportScheduleReaderName')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
+            ],
+            "properties": {
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                    "scope": "inner"
+                },
+                "parameters": {
+                    "workflowName": {
+                        "value": "[variables('ImportPlaybookName')]"
+                    }
+                },
+                "template": {
+                    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                    "languageVersion": "2.0",
+                    "contentVersion": "1.0.0.0",
+                    "parameters": {
+                        "workflowName": {
+                            "type": "string"
+                        }
+                    },
+                    "functions": [
+                        {
+                            "namespace": "schedule",
+                            "members": {
+                                "keep": {
+                                    "parameters": [
+                                        {
+                                            "name": "recurrence",
+                                            "type": "object"
+                                        }
+                                    ],
+                                    "output": {
+                                        "type": "object",
+                                        "value": "[if(and(equals(tryGet(parameters('recurrence'), 'frequency'), 'Day'), equals(tryGet(parameters('recurrence'), 'interval'), 1), equals(length(array(coalesce(tryGet(tryGet(parameters('recurrence'), 'schedule'), 'hours'), json('[]')))), 1), not(empty(array(coalesce(tryGet(tryGet(parameters('recurrence'), 'schedule'), 'minutes'), json('[]'))))), empty(array(coalesce(tryGet(tryGet(parameters('recurrence'), 'schedule'), 'weekDays'), json('[]')))), empty(array(coalesce(tryGet(tryGet(parameters('recurrence'), 'schedule'), 'monthDays'), json('[]'))))), if(and(contains(range(0, 24), first(array(coalesce(tryGet(tryGet(parameters('recurrence'), 'schedule'), 'hours'), json('[]'))))), equals(length(array(coalesce(tryGet(tryGet(parameters('recurrence'), 'schedule'), 'minutes'), json('[]')))), length(intersection(array(coalesce(tryGet(tryGet(parameters('recurrence'), 'schedule'), 'minutes'), json('[]'))), range(0, 60))))), if(reduce(sort(array(coalesce(tryGet(tryGet(parameters('recurrence'), 'schedule'), 'minutes'), json('[]'))), lambda('left', 'right', less(lambdaVariables('left'), lambdaVariables('right')))), createObject('previous', -5, 'valid', true()), lambda('state', 'minute', createObject('previous', lambdaVariables('minute'), 'valid', and(lambdaVariables('state').valid, greaterOrEquals(sub(lambdaVariables('minute'), lambdaVariables('state').previous), 5))))).valid, union(createObject('startTime', if(empty(coalesce(tryGet(parameters('recurrence'), 'timeZone'), '')), '2020-01-01T00:00:00Z', '2020-01-01T00:00:00')), parameters('recurrence')), createObject()), createObject()), createObject())]"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "resources": {
+                        "workflow": {
+                            "existing": true,
+                            "@options": {
+                                "nullIfNotFound": []
+                            },
+                            "type": "Microsoft.Logic/workflows",
+                            "apiVersion": "2019-05-01",
+                            "name": "[parameters('workflowName')]"
+                        }
+                    },
+                    "outputs": {
+                        "recurrence": {
+                            "type": "object",
+                            "value": "[schedule.keep(coalesce(tryGet(tryGet(tryGet(tryGet(tryGet(reference('workflow', '2019-05-01', 'full'), 'properties'), 'definition'), 'triggers'), 'Recurrence'), 'recurrence'), createObject()))]"
+                        }
+                    }
+                }
+            }
+        },
+        {
             "type": "Microsoft.Logic/workflows",
             "apiVersion": "2019-05-01",
             "name": "[variables('ImportPlaybookName')]",
@@ -1003,6 +1071,7 @@
                 "type": "SystemAssigned"
             },
             "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('ImportScheduleReaderName'))]",
                 "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]",
                 "[resourceId('Microsoft.Web/connections', variables('SentinelConnectionName'))]",
                 "[resourceId('Microsoft.Insights/dataCollectionRules', variables('AuditDcrName'))]",
@@ -1102,7 +1171,7 @@
                     "triggers": {
                         "Recurrence": {
                             "type": "Recurrence",
-                            "recurrence": "[if(equals(parameters('ImportDailyHour'), 'Off'), createObject('frequency', 'Minute', 'interval', parameters('PollingIntervalMinutes'), 'startTime', parameters('_triggerStartTime')), createObject('frequency', 'Day', 'interval', 1, 'startTime', '2020-01-01T00:00:00', 'timeZone', parameters('ImportTimeZone'), 'schedule', createObject('hours', createArray(int(parameters('ImportDailyHour'))), 'minutes', createArray(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55))))]",
+                            "recurrence": "[if(if(equals(parameters('ImportDailyHour'), 'Keep'), empty(reference(variables('ImportScheduleReaderName')).outputs.recurrence.value), equals(parameters('ImportDailyHour'), 'Off')), createObject('frequency', 'Minute', 'interval', parameters('PollingIntervalMinutes'), 'startTime', parameters('_triggerStartTime')), if(equals(parameters('ImportDailyHour'), 'Keep'), reference(variables('ImportScheduleReaderName')).outputs.recurrence.value, createObject('frequency', 'Day', 'interval', 1, 'startTime', '2020-01-01T00:00:00', 'timeZone', parameters('ImportTimeZone'), 'schedule', createObject('hours', createArray(int(parameters('ImportDailyHour'))), 'minutes', createArray(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55)))))]",
                             "operationOptions": "SingleInstance"
                         }
                     },
@@ -3400,7 +3469,7 @@
                         "value": "[parameters('PollingIntervalMinutes')]"
                     },
                     "InitialLookbackMinutes": {
-                        "value": "[if(equals(parameters('ImportDailyHour'), 'Off'), parameters('InitialLookbackMinutes'), max(parameters('InitialLookbackMinutes'), 1515))]"
+                        "value": "[if(if(equals(parameters('ImportDailyHour'), 'Keep'), empty(reference(variables('ImportScheduleReaderName')).outputs.recurrence.value), equals(parameters('ImportDailyHour'), 'Off')), parameters('InitialLookbackMinutes'), max(parameters('InitialLookbackMinutes'), 1515))]"
                     },
                     "EnableAuditLogging": {
                         "value": "[if(variables('isExternalWorkspace'), false(), parameters('EnableAuditLogging'))]"
@@ -3451,7 +3520,7 @@
                         "value": "[parameters('IncidentMode')]"
                     },
                     "AlertBackedMaxNewPerRun": {
-                        "value": "[div(48, add(div(10, if(equals(parameters('ImportDailyHour'), 'Off'), parameters('PollingIntervalMinutes'), 5)), 1))]"
+                        "value": "[div(48, add(div(10, if(if(equals(parameters('ImportDailyHour'), 'Keep'), empty(reference(variables('ImportScheduleReaderName')).outputs.recurrence.value), equals(parameters('ImportDailyHour'), 'Off')), parameters('PollingIntervalMinutes'), 5)), 1))]"
                     }
                 }
             }
