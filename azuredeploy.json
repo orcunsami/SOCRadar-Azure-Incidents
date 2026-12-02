@@ -50,6 +50,28 @@
                 "description": "How often to check for new alarms (1-60 minutes)"
             }
         },
+        "ImportDailyHour": {
+            "type": "string",
+            "defaultValue": "Off",
+            "allowedValues": [
+                "Off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11",
+                "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23"
+            ],
+            "metadata": {
+                "description": "Off keeps the polling interval. Select an hour (0-23) to run Import every five minutes during that hour."
+            }
+        },
+        "ImportTimeZone": {
+            "type": "string",
+            "defaultValue": "GMT Standard Time",
+            "allowedValues": [
+                "GMT Standard Time", "UTC", "W. Europe Standard Time", "Turkey Standard Time",
+                "Eastern Standard Time", "Pacific Standard Time"
+            ],
+            "metadata": {
+                "description": "Windows time zone for the daily Import hour."
+            }
+        },
         "SyncSeverity": {
             "type": "bool",
             "defaultValue": true,
@@ -1080,11 +1102,7 @@
                     "triggers": {
                         "Recurrence": {
                             "type": "Recurrence",
-                            "recurrence": {
-                                "frequency": "Minute",
-                                "interval": "[parameters('PollingIntervalMinutes')]",
-                                "startTime": "[parameters('_triggerStartTime')]"
-                            },
+                            "recurrence": "[if(equals(parameters('ImportDailyHour'), 'Off'), createObject('frequency', 'Minute', 'interval', parameters('PollingIntervalMinutes'), 'startTime', parameters('_triggerStartTime')), createObject('frequency', 'Day', 'interval', 1, 'startTime', take(parameters('_triggerStartTime'), 19), 'timeZone', parameters('ImportTimeZone'), 'schedule', createObject('hours', createArray(int(parameters('ImportDailyHour'))), 'minutes', createArray(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55))))]",
                             "operationOptions": "SingleInstance"
                         }
                     },

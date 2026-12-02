@@ -177,7 +177,9 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 | `WorkspaceResourceGroup` | deployment RG | Set if workspace is in a different RG. Changes what gets deployed -- see [Cross-Region / Cross-RG](#cross-region--cross-rg) |
 | `DeployNewWorkspace` | `false` | `false` requires the workspace to exist and fails on a misspelled name before anything is created. `true` creates `WorkspaceName` when it does not exist yet; an existing workspace of that name is left as it is: the workspace resource states no settings, and a live check found tags, pricing tier, retention, daily cap and feature flags unchanged after redeploying. Ignored when `WorkspaceResourceGroup` is not the deployment RG. With `true`, an existing workspace in a region other than `WorkspaceLocation` fails with `InvalidResourceLocation` and nothing is created -- set `WorkspaceLocation` to its region. |
 | `SentinelRoleLevel` | `Responder` | `Responder` (least-privilege) or `Contributor`. Does not apply to the Import identity while `EnableIoCEnrichment` is `true`: it gets Contributor so it can add entities. Sync stays on this role |
-| `PollingIntervalMinutes` | `5` | How often to check for alarms (1-60). Also sets the floor of the import window |
+| `PollingIntervalMinutes` | `5` | Polling interval (1-60) for Sync and for Import when `ImportDailyHour` is `Off`. Also sets the floor of the import lookback |
+| `ImportDailyHour` | `Off` | Set an hour from `0` to `23` to run Import every five minutes within that hour |
+| `ImportTimeZone` | `GMT Standard Time` | Windows time zone for the selected Import hour. The default follows UK local time |
 | `InitialLookbackMinutes` | `600` | Lookback window when there is no checkpoint yet (10 hours). 10 to 10080 |
 | `ImportAllStatuses` | `false` | `true` imports RESOLVED / FALSE_POSITIVE / MITIGATED too, as already-closed incidents -- see [Importing closed alarms](#importing-closed-alarms) |
 | `IncidentMode` | `AlertBacked` | `AlertBacked` writes the alarms to `SOCRadar_Alarms_CL` and a scheduled analytics rule raises one alert and one incident per alarm, which is what makes them show up in the Microsoft Defender portal. `Direct` creates the incidents from the import Logic App; they never reach the Defender portal, and it is the only value that works when the workspace is in another resource group -- see [Incident mode](#incident-mode) |
@@ -189,6 +191,11 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 | `EnableAlarmsTable` | `true` | Stores alarm fields in `SOCRadar_Alarms_CL`. The workbook and three of the five hunting queries need it. Forced on by `IncidentMode=AlertBacked` |
 | `EnableWorkbook` | `true` | Deploys the SOCRadar Dashboard workbook. Needs `EnableAlarmsTable=true` -- with the table off, the workbook is skipped even when this is `true` |
 | `TableRetentionDays` | `365` | Retention for custom tables (30-730) |
+
+For example, select `12` to run Import from 12:00 to 12:55 in the selected time zone. Azure
+interprets the daily schedule's start time in that time zone. Import only takes OPEN alarms when
+`ImportAllStatuses` is `false` (the default). Select the hour and time zone again when you
+redeploy. Redeploying resets schedule changes made directly in the Logic App.
 
 ## Existing installations
 
@@ -243,7 +250,7 @@ Nothing on the SOCRadar side reports back, so the evidence is in your portal:
 | What | Where | Expected |
 |---|---|---|
 | Deployment | Resource group > **Deployments** | `Succeeded`, about a minute |
-| Logic Apps | `SOCRadar-Alarm-Import` and `SOCRadar-Alarm-Sync` | **Enabled**; **Run history** shows a `Succeeded` run every `PollingIntervalMinutes` |
+| Logic Apps | `SOCRadar-Alarm-Import` and `SOCRadar-Alarm-Sync` | **Enabled**; **Run history** shows `Succeeded` runs on the configured schedule |
 | Rules | Microsoft Sentinel > **Analytics** | Five `SOCRadar - ...` rules, **Enabled** |
 | Data | **Logs** > `SOCRadar_Alarms_CL` | New rows after the first run |
 | Incident | Microsoft Sentinel or Microsoft Defender incident list | First rule-created incident 20 to 30 minutes after the deployment; in Defender, reset the Priority score filter first (see [Microsoft Defender portal](#microsoft-defender-portal)) |
@@ -284,8 +291,8 @@ Change it in both.
 
 ### Check that it worked
 
-The Logic Apps run every `PollingIntervalMinutes` (5 by default), so the next scheduled run uses
-the new key. To not wait, open the Logic App **Overview** and use **Run trigger**. Open the run
+The next scheduled run uses the new key. To not wait, open the Logic App **Overview** and use
+**Run trigger**. Open the run
 under **Run history**: a run that was already in progress finishes with the old key. HTTP 401
 means the key does not belong to this company, 402 means no credit, an inactive key or an invalid
 key. The key is not written to the run history: every action that sends it has its inputs hidden.
@@ -821,7 +828,7 @@ Import**, then select the files. The first two need `EnableAlarmsTable=true`.
 
 ## Post-Deployment
 
-Logic Apps start 3 minutes after deployment, so role assignments have time to propagate.
+The minute-based schedules start 3 minutes after deployment, so role assignments have time to propagate.
 
 ## Removing the integration
 

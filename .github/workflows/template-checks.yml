@@ -110,6 +110,9 @@ jobs:
       - name: The daily rescan test actually fails when the rescan is broken
         run: python3 tests/mutate_daily_rescan.py
 
+      - name: Import supports a daily hour and keeps the default minute schedule
+        run: python3 tests/test_import_daily_hour.py
+
       - name: The first-run window is bounded to the 7 days the import reads
         run: python3 tests/test_lookback_bounds.py
 
