@@ -196,8 +196,8 @@ For example, select `12` to run Import from 12:00 to 12:55 in the selected time 
 Import only takes OPEN alarms when `ImportAllStatuses` is `false` (the default).
 If the daily window always ends before 09:00 UTC, the five-day rescan does not run.
 `Keep` preserves once-a-day schedules with one hour, including the start time and time zone. Minute slots
-must be at least five minutes apart. Set `minutes` or `startTime` to fix the minute of the hour,
-since Logic Apps otherwise derives it from the save time and it can shift on redeploy.
+must be at least five minutes apart. To fix the minute of the hour, set `minutes` or `startTime`,
+since Azure chooses the minute when both are omitted and may change it on redeployment.
 A first install, minute polling, or an unsupported schedule uses
 `PollingIntervalMinutes`. An explicit `Off` or hour overrides the schedule.
 With `Keep`, the identity deploying the template needs `Microsoft.Logic/workflows/read`
