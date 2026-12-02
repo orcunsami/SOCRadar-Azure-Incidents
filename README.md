@@ -180,7 +180,7 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 | `PollingIntervalMinutes` | `5` | Polling interval (1-60) for Sync and for minute-based Import. Also sets the floor of the import lookback |
 | `ImportDailyHour` | `Keep` | Keep a supported daily Import schedule. Select `Off` for minute polling or `0` to `23` for a new daily hour |
 | `ImportTimeZone` | `GMT Standard Time` | Windows time zone for a newly selected Import hour. The default follows UK local time |
-| `InitialLookbackMinutes` | `600` | Lookback window when there is no checkpoint yet (10 hours). 10 to 10080 |
+| `InitialLookbackMinutes` | `600` | First-run lookback in minutes, 10 to 10080. Daily Import uses at least 1515. |
 | `ImportAllStatuses` | `false` | `true` imports RESOLVED / FALSE_POSITIVE / MITIGATED too, as already-closed incidents -- see [Importing closed alarms](#importing-closed-alarms) |
 | `IncidentMode` | `AlertBacked` | `AlertBacked` writes the alarms to `SOCRadar_Alarms_CL` and a scheduled analytics rule raises one alert and one incident per alarm, which is what makes them show up in the Microsoft Defender portal. `Direct` creates the incidents from the import Logic App; they never reach the Defender portal, and it is the only value that works when the workspace is in another resource group -- see [Incident mode](#incident-mode) |
 | `SyncSeverity` | `true` | Push the Microsoft Sentinel severity back to SOCRadar on close. Raise-only, a severity is never lowered -- see [Severity write-back](#severity-write-back) |
@@ -195,11 +195,12 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 For example, select `12` to run Import from 12:00 to 12:55 in the selected time zone.
 Import only takes OPEN alarms when `ImportAllStatuses` is `false` (the default).
 If the daily window always ends before 09:00 UTC, the five-day rescan does not run.
-`Keep` preserves a once-a-day schedule with one hour and minute slots at least five minutes apart,
-including its time zone. On a first install, with minute polling, or with an unsupported schedule
-such as weekly or multiple hours, it uses `PollingIntervalMinutes`. An explicit `Off` or hour overrides
-the current schedule. With no checkpoint, daily Import reads back at least 25 hours and 15 minutes.
-A larger `InitialLookbackMinutes` value still applies.
+`Keep` preserves once-a-day schedules with one hour, including the start time and time zone. Minute slots
+must be at least five minutes apart. If the minute slots are omitted or empty, Logic Apps takes the
+minute from the start time. A first install, minute polling, or an unsupported schedule uses
+`PollingIntervalMinutes`. An explicit `Off` or hour overrides the schedule.
+With `Keep`, the identity deploying the template needs `Microsoft.Logic/workflows/read`
+in the Import resource group.
 
 ## Existing installations
 
@@ -386,8 +387,8 @@ any incident created through the API, silently and without an error.
 in the deployed storage table (`PartitionKey` = your company id, `RowKey` = `import`), stamped
 with the time the run *started*:
 
-- No row yet -- first run, or a deployment into a new resource group -- falls back to
-  `InitialLookbackMinutes` (600).
+- Without a checkpoint, minute polling uses `InitialLookbackMinutes` (600 by default). Daily
+  Import uses at least 1515 minutes (25 hours and 15 minutes) and honors larger values.
 - Otherwise the gap since the last successful run, plus 15 minutes of overlap, with a floor of
   `max(PollingIntervalMinutes x 6, 60)` minutes and a ceiling of 7 days.
 - The first run at or after 09:00 UTC each day, when the last run was before 09:00 UTC, reads at

@@ -1,7 +1,7 @@
 """Exercise recurrence and the alarm cap in both Import templates."""
 
 import ast
-from functools import reduce
+from functools import cmp_to_key, reduce
 import json
 from pathlib import Path
 import unittest
@@ -12,6 +12,17 @@ IMPORT_TEMPLATES = (
     ("Playbooks/SOCRadar-Alarm-Import/azuredeploy.json", "[parameters('PlaybookName')]"),
 )
 START = "2026-01-01T23:49:12.123Z"
+
+
+def sort_values(values, comes_before):
+    def compare(left, right):
+        if comes_before(left, right):
+            return -1
+        if comes_before(right, left):
+            return 1
+        return 0
+
+    return sorted(values, key=cmp_to_key(compare))
 
 
 def evaluate(expression, parameters, extra_functions=None):
@@ -37,7 +48,7 @@ def evaluate(expression, parameters, extra_functions=None):
         "contains": lambda container, value: value in container,
         "intersection": lambda left, right: sorted(set(left).intersection(right)),
         "first": lambda array: array[0],
-        "sort": lambda values, compare: sorted(values),
+        "sort": sort_values,
         "reduce": lambda values, initial, combine: reduce(combine, values, initial),
         "union": lambda first, later: first | later,
         "add": lambda left, right: left + right,
@@ -132,8 +143,10 @@ class ImportDailyHourTests(unittest.TestCase):
     def test_keep_preserves_only_supported_daily_schedules(self):
         daily = {
             "frequency": "Day", "interval": 1, "timeZone": "Turkey Standard Time",
-            "startTime": "2020-01-01T00:00:00", "schedule": {"hours": [14], "minutes": [10, 25, 55]},
+            "startTime": "2020-01-01T00:00:00", "schedule": {"hours": [14], "minutes": [25, 10, 55]},
         }
+        implicit_minutes = dict(daily, startTime="2020-01-01T08:30:00", schedule={"hours": [8]})
+        empty_minutes = dict(implicit_minutes, schedule={"hours": [8], "minutes": []})
         for path, workflow in IMPORT_TEMPLATES:
             template = json.loads((ROOT / path).read_text())
             reader = next(resource for resource in template["resources"]
@@ -154,6 +167,8 @@ class ImportDailyHourTests(unittest.TestCase):
             fallback = {"frequency": "Minute", "interval": 60, "startTime": START}
             cases = (
                 (daily, daily, 16),
+                (implicit_minutes, implicit_minutes, 16),
+                (empty_minutes, empty_minutes, 16),
                 (None, fallback, 48),
                 ({}, fallback, 48),
                 ({"frequency": "Minute", "interval": 17}, fallback, 48),
