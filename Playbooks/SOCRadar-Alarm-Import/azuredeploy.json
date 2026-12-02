@@ -2691,7 +2691,7 @@
                         "value": "[parameters('PollingIntervalMinutes')]"
                     },
                     "InitialLookbackMinutes": {
-                        "value": "[parameters('InitialLookbackMinutes')]"
+                        "value": "[if(equals(parameters('ImportDailyHour'), 'Off'), parameters('InitialLookbackMinutes'), max(parameters('InitialLookbackMinutes'), 1515))]"
                     },
                     "ImportAllStatuses": {
                         "value": "[parameters('ImportAllStatuses')]"
@@ -3509,7 +3509,7 @@
         },
         "initialLookback": {
             "type": "string",
-            "value": "[concat(parameters('InitialLookbackMinutes'), ' minutes')]"
+            "value": "[concat(if(equals(parameters('ImportDailyHour'), 'Off'), parameters('InitialLookbackMinutes'), max(parameters('InitialLookbackMinutes'), 1515)), ' minutes')]"
         },
         "regularLookback": {
             "type": "string",

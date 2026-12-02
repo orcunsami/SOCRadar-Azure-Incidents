@@ -52,6 +52,16 @@ def drop_user_agent(t):
     del find(import_actions(t), "Get_SOCRadar_Page")["inputs"]["headers"]["User-Agent"]
 
 
+def initial_window(old, new):
+    def edit(template):
+        workflow = next(resource for resource in template["resources"]
+                        if "Determine_Lookback" in resource.get("properties", {}).get("definition", {}).get("actions", {}))
+        parameter = workflow["properties"]["parameters"]["InitialLookbackMinutes"]
+        assert old in parameter["value"], old
+        parameter["value"] = parameter["value"].replace(old, new, 1)
+    return edit
+
+
 def drop_backfill_user_agent(t):
     del find(import_actions(t), "Fetch_Backfill_Alarm")["inputs"]["headers"]["User-Agent"]
 
@@ -74,6 +84,8 @@ MUTATIONS = [
     ("the rescan hour moved to 19:00", lookback("'T09:00:00Z'", "'T19:00:00Z'")),
     ("the rescan before 09:00 instead of after", lookback("and(greaterOrEquals(ticks(utcNow())", "and(less(ticks(utcNow())")),
     ("the 7-day clamp removed", lookback("10080", "100800")),
+    ("the first daily window loses its margin", initial_window("1515", "1440")),
+    ("the first daily window is applied in Off", initial_window("'Off'", "'8'")),
     ("the User-Agent dropped from the page call", drop_user_agent),
     ("the User-Agent dropped from the backfill call", drop_backfill_user_agent),
     ("a parameter that exposes the rescan", rescan_parameter),

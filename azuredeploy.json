@@ -3400,7 +3400,7 @@
                         "value": "[parameters('PollingIntervalMinutes')]"
                     },
                     "InitialLookbackMinutes": {
-                        "value": "[parameters('InitialLookbackMinutes')]"
+                        "value": "[if(equals(parameters('ImportDailyHour'), 'Off'), parameters('InitialLookbackMinutes'), max(parameters('InitialLookbackMinutes'), 1515))]"
                     },
                     "EnableAuditLogging": {
                         "value": "[if(variables('isExternalWorkspace'), false(), parameters('EnableAuditLogging'))]"

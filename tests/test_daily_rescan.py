@@ -6,7 +6,7 @@ that is shipped in the root template and in the standalone playbook (a small eva
 dozen Workflow Definition functions it uses) against fixed clock times, so the rule is tested
 as written and not as remembered:
 
-  - no checkpoint                      -> InitialLookbackMinutes, no rescan
+  - no checkpoint                      -> configured lookback, with a 1515-minute floor in daily mode
   - first run at or after 09:00 UTC    -> at least 7200 minutes (5 days), once per UTC day
   - every other run                    -> the gap since the last run, as before
   - a stale checkpoint                 -> still clamped to 10080 minutes (7 days)
@@ -119,6 +119,7 @@ def evaluate(expression, now, checkpoint, params):
             "parameters": lambda n: params[n],
             "coalesce": lambda *xs: next((x for x in xs if x is not None), None),
             "empty": lambda x: x in (None, "", {}, []),
+            "equals": lambda x, y: x == y,
             "min": lambda *xs: min(xs), "max": lambda *xs: max(xs),
             "add": lambda x, y: x + y, "sub": lambda x, y: x - y,
             "mul": lambda x, y: x * y, "div": lambda x, y: x // y,
@@ -194,6 +195,16 @@ for path in FILES:
     for label, now, last, expected in CASES:
         got = evaluate(expression, now, {"LastRunUtc": last} if last else {}, PARAMS)
         check(got == expected, f"{rel(path)}: {label}: expected {expected}, got {got}")
+
+    workflow = next(resource for resource in template["resources"] if is_import_app(resource))
+    binding = workflow["properties"]["parameters"]["InitialLookbackMinutes"]["value"]
+    for mode, supplied, expected in (("Off", 600, 600), ("8", 600, 1515), ("8", 2100, 2100), ("12", 10080, 10080)):
+        now = day(8, 0)
+        effective = evaluate(binding[1:-1], now, {}, {"ImportDailyHour": mode, "InitialLookbackMinutes": supplied})
+        got = evaluate(expression, now, {}, {**PARAMS, "InitialLookbackMinutes": effective})
+        check(got == expected, f"{rel(path)}: initial lookback {mode}/{supplied}: expected {expected}, got {got}")
+        got = evaluate(expression, now, {"LastRunUtc": stamp(day(8, 55, back=1))}, {**PARAMS, "InitialLookbackMinutes": effective})
+        check(got == 1400, f"{rel(path)}: checkpoint lookback {mode}/{supplied}: expected 1400, got {got}")
 
     check("less(ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow())), ticks(concat(" in expression,
           f"{rel(path)}: the once-a-day guard reads the checkpoint without a fallback")

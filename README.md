@@ -195,6 +195,8 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 For example, select `12` to run Import from 12:00 to 12:55 in the selected time zone.
 Import only takes OPEN alarms when `ImportAllStatuses` is `false` (the default).
 If the daily window always ends before 09:00 UTC, the five-day rescan does not run.
+With no checkpoint, daily Import reads at least 25 hours and 15 minutes. A larger `InitialLookbackMinutes`
+value still applies.
 Select the hour and time zone on each deployment. Redeploying resets schedule changes
 made directly in the Logic App.
 
