@@ -327,13 +327,13 @@ for path, template in ((ROOT, root), (IMPORT, import_pb)):
         check(any(wf_name[1:-1] in d for d in nested.get("dependsOn", [])),
               f"{label}: the rule deployment must depend on the import Logic App")
 
-    # The workflow receives the mode and the cap; the cap is derived from the polling interval.
+    # The cap follows the actual Import cadence in both scheduling modes.
     wf = workflow(template, "import")
     wired = wf["properties"]["parameters"]
     check(wired.get("IncidentMode", {}).get("value") == "[parameters('IncidentMode')]",
           f"{label}: IncidentMode is not wired into the import workflow")
     cap = wired.get("AlertBackedMaxNewPerRun", {}).get("value", "")
-    check(cap == "[div(48, add(div(10, parameters('PollingIntervalMinutes')), 1))]",
+    check(cap == "[div(48, add(div(10, if(equals(parameters('ImportDailyHour'), 'Off'), parameters('PollingIntervalMinutes'), 5)), 1))]",
           f"{label}: AlertBackedMaxNewPerRun formula changed: {cap}")
 
 # Root alone deploys the alarms table: the rule PUT validates the query against the workspace

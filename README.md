@@ -192,10 +192,11 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 | `EnableWorkbook` | `true` | Deploys the SOCRadar Dashboard workbook. Needs `EnableAlarmsTable=true` -- with the table off, the workbook is skipped even when this is `true` |
 | `TableRetentionDays` | `365` | Retention for custom tables (30-730) |
 
-For example, select `12` to run Import from 12:00 to 12:55 in the selected time zone. Azure
-interprets the daily schedule's start time in that time zone. Import only takes OPEN alarms when
-`ImportAllStatuses` is `false` (the default). Select the hour and time zone again when you
-redeploy. Redeploying resets schedule changes made directly in the Logic App.
+For example, select `12` to run Import from 12:00 to 12:55 in the selected time zone.
+Import only takes OPEN alarms when `ImportAllStatuses` is `false` (the default).
+If the daily window always ends before 09:00 UTC, the five-day rescan does not run.
+Select the hour and time zone on each deployment. Redeploying resets schedule changes
+made directly in the Logic App.
 
 ## Existing installations
 
@@ -253,7 +254,7 @@ Nothing on the SOCRadar side reports back, so the evidence is in your portal:
 | Logic Apps | `SOCRadar-Alarm-Import` and `SOCRadar-Alarm-Sync` | **Enabled**; **Run history** shows `Succeeded` runs on the configured schedule |
 | Rules | Microsoft Sentinel > **Analytics** | Five `SOCRadar - ...` rules, **Enabled** |
 | Data | **Logs** > `SOCRadar_Alarms_CL` | New rows after the first run |
-| Incident | Microsoft Sentinel or Microsoft Defender incident list | First rule-created incident 20 to 30 minutes after the deployment; in Defender, reset the Priority score filter first (see [Microsoft Defender portal](#microsoft-defender-portal)) |
+| Incident | Microsoft Sentinel or Microsoft Defender incident list | Allow 20 to 30 minutes after the alarm is imported. Daily mode waits for its scheduled window before importing. In Defender, reset the Priority score filter first (see [Microsoft Defender portal](#microsoft-defender-portal)) |
 | Workbook | **SOCRadar Dashboard** | Alarm counts, incident numbers, sync status |
 
 A `401` in the Import run history means the key does not belong to this company; `402` means no

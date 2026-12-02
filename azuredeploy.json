@@ -1102,7 +1102,7 @@
                     "triggers": {
                         "Recurrence": {
                             "type": "Recurrence",
-                            "recurrence": "[if(equals(parameters('ImportDailyHour'), 'Off'), createObject('frequency', 'Minute', 'interval', parameters('PollingIntervalMinutes'), 'startTime', parameters('_triggerStartTime')), createObject('frequency', 'Day', 'interval', 1, 'startTime', take(parameters('_triggerStartTime'), 19), 'timeZone', parameters('ImportTimeZone'), 'schedule', createObject('hours', createArray(int(parameters('ImportDailyHour'))), 'minutes', createArray(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55))))]",
+                            "recurrence": "[if(equals(parameters('ImportDailyHour'), 'Off'), createObject('frequency', 'Minute', 'interval', parameters('PollingIntervalMinutes'), 'startTime', parameters('_triggerStartTime')), createObject('frequency', 'Day', 'interval', 1, 'startTime', '2020-01-01T00:00:00', 'timeZone', parameters('ImportTimeZone'), 'schedule', createObject('hours', createArray(int(parameters('ImportDailyHour'))), 'minutes', createArray(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55))))]",
                             "operationOptions": "SingleInstance"
                         }
                     },
@@ -3451,7 +3451,7 @@
                         "value": "[parameters('IncidentMode')]"
                     },
                     "AlertBackedMaxNewPerRun": {
-                        "value": "[div(48, add(div(10, parameters('PollingIntervalMinutes')), 1))]"
+                        "value": "[div(48, add(div(10, if(equals(parameters('ImportDailyHour'), 'Off'), parameters('PollingIntervalMinutes'), 5)), 1))]"
                     }
                 }
             }
