@@ -3,9 +3,6 @@
   "handler": "Microsoft.Azure.CreateUIDef",
   "version": "0.1.2-preview",
   "parameters": {
-    "config": {
-      "isWizard": true
-    },
     "basics": [
       {
         "name": "basicsIntro",
@@ -52,7 +49,8 @@
         "toolTip": "Use the workspace region if it differs from the deployment resource group region.",
         "defaultValue": "[resourceGroup().location]",
         "constraints": {
-          "required": true
+          "required": true,
+          "validationMessage": "Enter the workspace region."
         }
       },
       {
@@ -62,7 +60,8 @@
         "toolTip": "For an existing workspace in another resource group, enter that group name. Select Direct incident mode.",
         "defaultValue": "[resourceGroup().name]",
         "constraints": {
-          "required": true
+          "required": true,
+          "validationMessage": "Enter the workspace resource group name."
         }
       },
       {
@@ -77,7 +76,8 @@
           "hideConfirmation": true
         },
         "constraints": {
-          "required": true
+          "required": true,
+          "validationMessage": "Enter the SOCRadar API key."
         }
       },
       {

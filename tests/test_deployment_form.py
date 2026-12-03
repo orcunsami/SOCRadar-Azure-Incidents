@@ -33,6 +33,9 @@ def check_parameter(name, parameter, control, reference, output):
         assert "defaultValue" not in control, f"{name}: unexpected default"
         assert constraints.get("required") is True, f"{name}: input must be required"
 
+    if constraints.get("required") is True and control["type"] != "Microsoft.Common.DropDown":
+        assert constraints.get("validationMessage", "").strip(), f"{name}: missing validation message"
+
     if kind == "bool" or "allowedValues" in parameter:
         assert control["type"] == "Microsoft.Common.DropDown", f"{name}: expected dropdown"
         assert constraints.get("required") is True, f"{name}: selection must be required"
@@ -78,7 +81,7 @@ def check_parameter(name, parameter, control, reference, output):
 def check_form(template, form):
     parameters = template["parameters"]
     definition = form["parameters"]
-    assert definition.get("config", {}).get("isWizard") is True, "config.isWizard must be true"
+    assert definition.get("config", {}).get("isWizard", False) is False, "config.isWizard must be false or absent"
     outputs = definition["outputs"]
     assert EXCLUDED <= parameters.keys(), "excluded parameter missing from template"
     assert not (EXCLUDED & outputs.keys()), "internal parameter exposed in outputs"
