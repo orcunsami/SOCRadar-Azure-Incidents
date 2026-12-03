@@ -149,6 +149,7 @@ class ImportDailyHourTests(unittest.TestCase):
         empty_minutes = dict(implicit_minutes, schedule={"hours": [8], "minutes": []})
         hour_only = {"frequency": "Day", "interval": 1, "schedule": {"hours": [8]}}
         slots_without_start = dict(hour_only, schedule={"hours": [8], "minutes": [30, 45]})
+        hour24 = {"frequency": "Hour", "interval": 24, "startTime": "2025-03-04T09:17:00Z"}
         for path, workflow in IMPORT_TEMPLATES:
             template = json.loads((ROOT / path).read_text())
             reader = next(resource for resource in template["resources"]
@@ -173,6 +174,9 @@ class ImportDailyHourTests(unittest.TestCase):
                 (empty_minutes, empty_minutes, 16),
                 (hour_only, hour_only, 16),
                 (slots_without_start, slots_without_start, 16),
+                (hour24, hour24, 16),
+                (dict(hour24, interval=12), fallback, 48),
+                (dict(hour24, schedule={"hours": [8]}), fallback, 48),
                 (None, fallback, 48),
                 ({}, fallback, 48),
                 ({"frequency": "Minute", "interval": 17}, fallback, 48),
@@ -195,7 +199,7 @@ class ImportDailyHourTests(unittest.TestCase):
                               "ExistingRecurrence": kept, "InitialLookbackMinutes": 600}
                     self.assertEqual(evaluate(recurrence(template, workflow), values), desired)
                     self.assertEqual(evaluate(cap, values), limit)
-                    expected = 1515 if desired["frequency"] == "Day" else 600
+                    expected = 600 if desired == fallback else 1515
                     self.assertEqual(evaluate(initial, values), expected)
                     self.assertEqual(evaluate(initial, dict(values, InitialLookbackMinutes=2300)), 2300)
                     if "initialLookback" in template["outputs"]:
