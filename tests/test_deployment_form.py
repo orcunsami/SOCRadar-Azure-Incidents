@@ -78,6 +78,7 @@ def check_parameter(name, parameter, control, reference, output):
 def check_form(template, form):
     parameters = template["parameters"]
     definition = form["parameters"]
+    assert definition.get("config", {}).get("isWizard") is True, "config.isWizard must be true"
     outputs = definition["outputs"]
     assert EXCLUDED <= parameters.keys(), "excluded parameter missing from template"
     assert not (EXCLUDED & outputs.keys()), "internal parameter exposed in outputs"
@@ -91,7 +92,7 @@ def check_form(template, form):
     steps.extend((step["name"], step["elements"]) for step in definition["steps"])
     for step, elements in steps:
         for control in elements:
-            if control["type"] == "Microsoft.Common.InfoBox":
+            if control["type"] in ("Microsoft.Common.InfoBox", "Microsoft.Common.TextBlock"):
                 continue
             name = control["name"]
             assert name not in controls, f"{name}: duplicate input control"

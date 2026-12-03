@@ -3,7 +3,18 @@
   "handler": "Microsoft.Azure.CreateUIDef",
   "version": "0.1.2-preview",
   "parameters": {
+    "config": {
+      "isWizard": true
+    },
     "basics": [
+      {
+        "name": "basicsIntro",
+        "type": "Microsoft.Common.TextBlock",
+        "visible": true,
+        "options": {
+          "text": "Choose the workspace and enter the SOCRadar API key and company ID."
+        }
+      },
       {
         "name": "WorkspaceName",
         "type": "Microsoft.Common.TextBox",
@@ -86,11 +97,19 @@
         "label": "Scheduling",
         "elements": [
           {
+            "name": "scheduleIntro",
+            "type": "Microsoft.Common.TextBlock",
+            "visible": true,
+            "options": {
+              "text": "Set when Import runs and how far back the first run looks."
+            }
+          },
+          {
             "name": "scheduleInfo",
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Info",
-              "text": "Keep preserves a supported existing daily schedule. Choose a daily hour to run Import only during that hour."
+              "text": "Keep preserves a supported existing daily schedule (Day/1 and every 24 hours). Choose a daily hour to run Import only during that hour."
             }
           },
           {
@@ -277,6 +296,14 @@
         "label": "Incidents and Sync",
         "elements": [
           {
+            "name": "incidentSyncIntro",
+            "type": "Microsoft.Common.TextBlock",
+            "visible": true,
+            "options": {
+              "text": "Choose how incidents are created and how closed incidents sync back."
+            }
+          },
+          {
             "name": "IncidentMode",
             "type": "Microsoft.Common.DropDown",
             "label": "Incident mode",
@@ -362,6 +389,14 @@
         "name": "features",
         "label": "Additional features",
         "elements": [
+          {
+            "name": "featuresIntro",
+            "type": "Microsoft.Common.TextBlock",
+            "visible": true,
+            "options": {
+              "text": "Turn optional tables, workbook, audit logging and rules on or off."
+            }
+          },
           {
             "name": "EnableAlarmsTable",
             "type": "Microsoft.Common.DropDown",
