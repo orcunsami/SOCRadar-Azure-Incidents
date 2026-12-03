@@ -107,8 +107,10 @@ the pre-check is skipped in that mode, because the workspace may not exist yet.
 
 ### Redeploy to fix a failed deployment -- do not delete the Logic Apps first
 
-Redeploying over the same resource group is safe and is the way to fix a failed or partial
-deployment. Deleting the Logic Apps and starting again is **not**, and this is the one recovery
+Redeploying over the same resource group is the way to fix a failed or partial deployment.
+It keeps the Import daily schedule (Day/1 and every 24 hours) and re-enables the Logic Apps.
+Analytics rule timing, query and state, and Sync, return to the template values; the form does not remember earlier parameter values.
+Deleting the Logic Apps and starting again is **not**, and this is the one recovery
 step that makes things worse.
 
 The role assignments are named after the workspace and the playbook, not after the identity
@@ -195,7 +197,7 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 For example, select `12` to run Import from 12:00 to 12:55 in the selected time zone.
 Import only takes OPEN alarms when `ImportAllStatuses` is `false` (the default).
 If the daily window always ends before 09:00 UTC, the five-day rescan does not run.
-`Keep` preserves once-a-day schedules with one hour, including the start time and time zone. Minute slots
+`Keep` preserves once-a-day schedules (Day/1 with one hour, or every 24 hours), including the start time and time zone. Minute slots
 must be at least five minutes apart. To fix the minute of the hour, set `minutes` or `startTime`,
 since Azure chooses the minute when both are omitted and may change it on redeployment.
 A first install, minute polling, or an unsupported schedule uses
