@@ -4,7 +4,7 @@ Bidirectional integration between SOCRadar and Microsoft Sentinel. Alarms come i
 
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Forcunsami%2FSOCRadar-Azure-Incidents%2Fmaster%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Forcunsami%2FSOCRadar-Azure-Incidents%2Fmaster%2FcreateUiDefinition.json)
 
-The deployment form groups settings into Basics, Scheduling, Incidents and Sync, and Additional features.
+Use **Next** to go through Basics, Scheduling, Incidents and Sync, and Additional features in order.
 
 Step-by-step guide with screenshots: [docs/setup-guide.md](docs/setup-guide.md)
 

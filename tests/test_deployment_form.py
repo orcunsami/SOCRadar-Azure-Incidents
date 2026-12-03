@@ -81,7 +81,7 @@ def check_parameter(name, parameter, control, reference, output):
 def check_form(template, form):
     parameters = template["parameters"]
     definition = form["parameters"]
-    assert definition.get("config", {}).get("isWizard", False) is False, "config.isWizard must be false or absent"
+    assert definition.get("config", {}).get("isWizard") is True, "config.isWizard must be true"
     outputs = definition["outputs"]
     assert EXCLUDED <= parameters.keys(), "excluded parameter missing from template"
     assert not (EXCLUDED & outputs.keys()), "internal parameter exposed in outputs"
