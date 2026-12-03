@@ -7,6 +7,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # Let ARM evaluate the utcNow-based default at deployment time.
 EXCLUDED = {"_triggerStartTime"}
+SCOPE_DEFAULTS = {
+    "WorkspaceLocation": ("[resourceGroup().location]", "location()"),
+    "WorkspaceResourceGroup": ("[resourceGroup().name]", "resourceGroup().name"),
+}
 
 
 def check_integer_bounds(name, parameter, constraints):
@@ -57,8 +61,13 @@ def check_parameter(name, parameter, control, reference, output):
             "string": "Microsoft.Common.TextBox",
         }[kind]
         assert control["type"] == expected_type, f"{name}: expected {expected_type}"
-        if kind == "string" and control["type"] == "Microsoft.Common.TextBox":
-            assert constraints.get("required") is True, f"{name}: free-text input with a template default must be required"
+        if name in SCOPE_DEFAULTS:
+            arm_default, fallback = SCOPE_DEFAULTS[name]
+            assert default == f"[{fallback}]", f"{name}: form must default to the selected scope"
+            assert constraints.get("required") == f"[empty({fallback})]", f"{name}: require input only when there is no fallback"
+            assert constraints.get("validationMessage", "").strip(), f"{name}: missing validation message"
+            default = arm_default
+            reference = f"if(empty({reference}), {fallback}, {reference})"
         if kind == "int":
             check_integer_bounds(name, parameter, constraints)
             assert constraints["regex"] and re.fullmatch(constraints["regex"], default), f"{name}: default fails validation"

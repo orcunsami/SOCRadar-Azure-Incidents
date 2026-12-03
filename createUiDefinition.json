@@ -49,10 +49,10 @@
         "name": "WorkspaceLocation",
         "type": "Microsoft.Common.TextBox",
         "label": "Workspace region",
-        "toolTip": "Use the workspace region if it differs from the deployment resource group region.",
-        "defaultValue": "[resourceGroup().location]",
+        "toolTip": "Region of the Log Analytics workspace. Usually the same as the region above.",
+        "defaultValue": "[location()]",
         "constraints": {
-          "required": true,
+          "required": "[empty(location())]",
           "validationMessage": "Enter the workspace region."
         }
       },
@@ -60,10 +60,10 @@
         "name": "WorkspaceResourceGroup",
         "type": "Microsoft.Common.TextBox",
         "label": "Workspace resource group",
-        "toolTip": "For an existing workspace in another resource group, enter that group name. Select Direct incident mode.",
+        "toolTip": "For a workspace in another resource group, enter its group and select Direct incident mode.",
         "defaultValue": "[resourceGroup().name]",
         "constraints": {
-          "required": true,
+          "required": "[empty(resourceGroup().name)]",
           "validationMessage": "Enter the workspace resource group name."
         }
       },
@@ -112,120 +112,120 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Info",
-              "text": "Keep preserves a supported existing daily schedule (Day/1 and every 24 hours). Choose a daily hour to run Import only during that hour."
+              "text": "Keep the current schedule. New setups check every few minutes. Existing daily schedules can stay.\nEvery few minutes. Replaces any daily schedule with checks at the polling interval.\nDaily. Checks every five minutes during the chosen hour. By default, Import skips alarms that SOCRadar reports as closed when it checks."
             }
           },
           {
             "name": "ImportDailyHour",
             "type": "Microsoft.Common.DropDown",
-            "label": "Daily Import hour",
-            "toolTip": "Keep uses minute polling if there is no supported daily schedule. Off always uses minute polling.",
-            "defaultValue": "Keep",
+            "label": "Import schedule",
+            "toolTip": "Choose when to check SOCRadar for new alarms.",
+            "defaultValue": "Keep the current schedule (recommended)",
             "constraints": {
               "required": true,
               "allowedValues": [
                 {
-                  "label": "Keep",
+                  "label": "Keep the current schedule (recommended)",
                   "value": "Keep"
                 },
                 {
-                  "label": "Off",
+                  "label": "Every few minutes",
                   "value": "Off"
                 },
                 {
-                  "label": "0",
+                  "label": "Daily, during the 00:00 hour",
                   "value": "0"
                 },
                 {
-                  "label": "1",
+                  "label": "Daily, during the 01:00 hour",
                   "value": "1"
                 },
                 {
-                  "label": "2",
+                  "label": "Daily, during the 02:00 hour",
                   "value": "2"
                 },
                 {
-                  "label": "3",
+                  "label": "Daily, during the 03:00 hour",
                   "value": "3"
                 },
                 {
-                  "label": "4",
+                  "label": "Daily, during the 04:00 hour",
                   "value": "4"
                 },
                 {
-                  "label": "5",
+                  "label": "Daily, during the 05:00 hour",
                   "value": "5"
                 },
                 {
-                  "label": "6",
+                  "label": "Daily, during the 06:00 hour",
                   "value": "6"
                 },
                 {
-                  "label": "7",
+                  "label": "Daily, during the 07:00 hour",
                   "value": "7"
                 },
                 {
-                  "label": "8",
+                  "label": "Daily, during the 08:00 hour",
                   "value": "8"
                 },
                 {
-                  "label": "9",
+                  "label": "Daily, during the 09:00 hour",
                   "value": "9"
                 },
                 {
-                  "label": "10",
+                  "label": "Daily, during the 10:00 hour",
                   "value": "10"
                 },
                 {
-                  "label": "11",
+                  "label": "Daily, during the 11:00 hour",
                   "value": "11"
                 },
                 {
-                  "label": "12",
+                  "label": "Daily, during the 12:00 hour",
                   "value": "12"
                 },
                 {
-                  "label": "13",
+                  "label": "Daily, during the 13:00 hour",
                   "value": "13"
                 },
                 {
-                  "label": "14",
+                  "label": "Daily, during the 14:00 hour",
                   "value": "14"
                 },
                 {
-                  "label": "15",
+                  "label": "Daily, during the 15:00 hour",
                   "value": "15"
                 },
                 {
-                  "label": "16",
+                  "label": "Daily, during the 16:00 hour",
                   "value": "16"
                 },
                 {
-                  "label": "17",
+                  "label": "Daily, during the 17:00 hour",
                   "value": "17"
                 },
                 {
-                  "label": "18",
+                  "label": "Daily, during the 18:00 hour",
                   "value": "18"
                 },
                 {
-                  "label": "19",
+                  "label": "Daily, during the 19:00 hour",
                   "value": "19"
                 },
                 {
-                  "label": "20",
+                  "label": "Daily, during the 20:00 hour",
                   "value": "20"
                 },
                 {
-                  "label": "21",
+                  "label": "Daily, during the 21:00 hour",
                   "value": "21"
                 },
                 {
-                  "label": "22",
+                  "label": "Daily, during the 22:00 hour",
                   "value": "22"
                 },
                 {
-                  "label": "23",
+                  "label": "Daily, during the 23:00 hour",
                   "value": "23"
                 }
               ]
@@ -272,7 +272,7 @@
             "name": "PollingIntervalMinutes",
             "type": "Microsoft.Common.TextBox",
             "label": "Polling interval (minutes)",
-            "toolTip": "Set how often Sync and minute-based Import check for changes.",
+            "toolTip": "Sets how often Sync runs and how often Import checks when it runs every few minutes.",
             "defaultValue": "5",
             "constraints": {
               "required": true,
@@ -284,7 +284,7 @@
             "name": "InitialLookbackMinutes",
             "type": "Microsoft.Common.TextBox",
             "label": "Initial lookback (minutes)",
-            "toolTip": "Set the first window without a checkpoint. Daily Import uses at least 1515 minutes in that case.",
+            "toolTip": "How far back Import checks before it has a saved run time. Without a saved run time, daily Import looks back at least 1515 minutes.",
             "defaultValue": "600",
             "constraints": {
               "required": true,
@@ -538,8 +538,8 @@
     "outputs": {
       "WorkspaceName": "[basics('WorkspaceName')]",
       "DeployNewWorkspace": "[bool(basics('DeployNewWorkspace'))]",
-      "WorkspaceLocation": "[basics('WorkspaceLocation')]",
-      "WorkspaceResourceGroup": "[basics('WorkspaceResourceGroup')]",
+      "WorkspaceLocation": "[if(empty(basics('WorkspaceLocation')), location(), basics('WorkspaceLocation'))]",
+      "WorkspaceResourceGroup": "[if(empty(basics('WorkspaceResourceGroup')), resourceGroup().name, basics('WorkspaceResourceGroup'))]",
       "SocradarApiKey": "[basics('SocradarApiKey')]",
       "CompanyId": "[basics('CompanyId')]",
       "ImportDailyHour": "[steps('schedule').ImportDailyHour]",
