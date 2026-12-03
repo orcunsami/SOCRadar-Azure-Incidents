@@ -54,6 +54,8 @@ def check_parameter(name, parameter, control, reference, output):
             "string": "Microsoft.Common.TextBox",
         }[kind]
         assert control["type"] == expected_type, f"{name}: expected {expected_type}"
+        if kind == "string" and control["type"] == "Microsoft.Common.TextBox":
+            assert constraints.get("required") is True, f"{name}: free-text input with a template default must be required"
         if kind == "int":
             check_integer_bounds(name, parameter, constraints)
             assert constraints["regex"] and re.fullmatch(constraints["regex"], default), f"{name}: default fails validation"

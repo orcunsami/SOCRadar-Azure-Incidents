@@ -18,7 +18,7 @@
         "name": "DeployNewWorkspace",
         "type": "Microsoft.Common.DropDown",
         "label": "Create workspace",
-        "toolTip": "Create and enable Microsoft Sentinel on the named workspace if it does not exist.",
+        "toolTip": "Create and enable Microsoft Sentinel on the named workspace if it does not exist. A new workspace is created only in the resource group you deploy into.",
         "defaultValue": "No",
         "constraints": {
           "required": true,
@@ -39,14 +39,20 @@
         "type": "Microsoft.Common.TextBox",
         "label": "Workspace region",
         "toolTip": "Use the workspace region if it differs from the deployment resource group region.",
-        "defaultValue": "[resourceGroup().location]"
+        "defaultValue": "[resourceGroup().location]",
+        "constraints": {
+          "required": true
+        }
       },
       {
         "name": "WorkspaceResourceGroup",
         "type": "Microsoft.Common.TextBox",
         "label": "Workspace resource group",
         "toolTip": "For an existing workspace in another resource group, enter that group name. Select Direct incident mode.",
-        "defaultValue": "[resourceGroup().name]"
+        "defaultValue": "[resourceGroup().name]",
+        "constraints": {
+          "required": true
+        }
       },
       {
         "name": "SocradarApiKey",
