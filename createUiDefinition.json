@@ -48,22 +48,22 @@
       {
         "name": "WorkspaceLocation",
         "type": "Microsoft.Common.TextBox",
-        "label": "Workspace region",
-        "toolTip": "Region of the Log Analytics workspace. Usually the same as the region above.",
-        "defaultValue": "[location()]",
+        "label": "Workspace region (optional)",
+        "toolTip": "Leave empty to use the region above. Enter a region only if the workspace is in a different one.",
+        "placeholder": "Same as the region above",
         "constraints": {
-          "required": "[empty(location())]",
+          "required": false,
           "validationMessage": "Enter the workspace region."
         }
       },
       {
         "name": "WorkspaceResourceGroup",
         "type": "Microsoft.Common.TextBox",
-        "label": "Workspace resource group",
-        "toolTip": "For a workspace in another resource group, enter its group and select Direct incident mode.",
-        "defaultValue": "[resourceGroup().name]",
+        "label": "Workspace resource group (optional)",
+        "toolTip": "Leave empty to use the resource group above. For a workspace in another resource group, enter its group and select Direct incident mode.",
+        "placeholder": "Same as the resource group above",
         "constraints": {
-          "required": "[empty(resourceGroup().name)]",
+          "required": false,
           "validationMessage": "Enter the workspace resource group name."
         }
       },

@@ -63,9 +63,9 @@ def check_parameter(name, parameter, control, reference, output):
         assert control["type"] == expected_type, f"{name}: expected {expected_type}"
         if name in SCOPE_DEFAULTS:
             arm_default, fallback = SCOPE_DEFAULTS[name]
-            assert default == f"[{fallback}]", f"{name}: form must default to the selected scope"
-            assert constraints.get("required") == f"[empty({fallback})]", f"{name}: require input only when there is no fallback"
-            assert constraints.get("validationMessage", "").strip(), f"{name}: missing validation message"
+            assert "defaultValue" not in control, f"{name}: placeholder must not be a default value"
+            assert control.get("placeholder", "").strip(), f"{name}: missing scope placeholder"
+            assert constraints.get("required") is False, f"{name}: input must be optional"
             default = arm_default
             reference = f"if(empty({reference}), {fallback}, {reference})"
         if kind == "int":
