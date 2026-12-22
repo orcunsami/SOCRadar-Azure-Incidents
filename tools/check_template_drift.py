@@ -354,7 +354,7 @@ def main():
         for kql in transforms(load(path)):
             if not kql or "AlarmPayload" not in kql:
                 continue
-            for needle in ("_cc = bag_remove_keys(", "AlarmDetails = bag_remove_keys(", "ContentRemovedKeys =", "Content = bag_remove_keys(_cc, _n)", "ContentTruncated ="):
+            for needle in ("_cc = bag_remove_keys(_c, _n)", "AlarmDetails = bag_remove_keys(", "ContentRemovedKeys =", "Content = _cc", "ContentTruncated ="):
                 if needle not in kql:
                     failures.append(f"transformKql in {label}: missing '{needle}'")
             if "matches regex" in kql or re.search(r"(?:Title|AlarmText|IoC\w+)\s*=\s*iff", kql):

@@ -14,6 +14,8 @@ import sys
 
 REPO = os.environ.get("FIELD_LOSS_REPO") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = {"root": "azuredeploy.json", "infrastructure": "Playbooks/SOCRadar-Alarms-Infrastructure/azuredeploy.json"}
+NAMED = ["password", "credential_details", "source_full_content", "matched_fragment", "secret_match_text", "email"]
+WORDS = ["password", "passwd", "pwd", "api_key", "apikey", "private_key", "auth_token", "bearer_token", "access_key"]
 failures = []
 checks = 0
 
@@ -36,23 +38,25 @@ def alarms_table(template):
 
 
 def policy(kql):
-    """Pull the removal lists and the nested-key regex out of the transform text."""
+    """Pull the payload list and the secret-key regex out of the transform text."""
     lists = re.findall(r"bag_remove_keys\((\w+), parse_json\('(\[.*?\])'\)\)", kql)
     by_target = {t: json.loads(l) for t, l in lists}
-    rx = re.search(r"extract_all\(@'(.*?)', tostring\(_cc\)\)", kql)
-    return by_target.get("_c", []), by_target.get("AlarmPayload", []), re.compile(rx.group(1)) if rx else None
+    rx = re.search(r"extract_all\(@'(.*?)', tostring\(_c\)\)", kql)
+    return by_target.get("AlarmPayload", []), re.compile(rx.group(1)) if rx else None
 
 
 def apply(kql, alarm):
-    hidden, payload_gone, nested = policy(kql)
+    """What the transform does to one alarm, as far as it can be read from its text."""
+    payload_gone, detector = policy(kql)
     content = alarm.get("content") or {}
-    kept = {k: v for k, v in content.items() if k not in hidden}
-    removed = [k for k in hidden if content.get(k) is not None]
-    hits = nested.findall(json.dumps(kept, separators=(",", ":"), ensure_ascii=False)) if nested else []
-    if hits:
-        # Content = bag_remove_keys(_cc, _n): a top-level key named like a secret goes, a nested one stays
-        removed += hits
-        kept = {k: v for k, v in kept.items() if k not in hits}
+    hits = detector.findall(json.dumps(content, separators=(",", ":"), ensure_ascii=False)) if detector else []
+    # Content = bag_remove_keys(_c, _n) removes a TOP-LEVEL key by exact name; a nested one stays.
+    kept = {k: v for k, v in content.items() if k not in hits}
+    # ContentRemovedKeys lists the first 16 distinct hits that exist at the top level.
+    removed = []
+    for h in hits[:16]:
+        if content.get(h) is not None and h not in removed:
+            removed.append(h)
     details = {k: v for k, v in alarm.items() if k not in payload_gone}
     return {"Content": kept, "AlarmDetails": details, "ContentRemovedKeys": removed,
             "Title": alarm["title"], "AlarmText": alarm["text"], "AlarmPayload": alarm}
@@ -78,17 +82,22 @@ for label, rel in FILES.items():
     for name in ("Title", "AlarmText", "AlarmPayload", "IoCIp1", "IoCDomain1", "IoCUrl1"):
         check(name in columns, f"{label}: existing column {name} must stay")
 
-    hidden, payload_gone, nested = policy(kql)
-    check(sorted(hidden) == sorted(["password", "credential_details", "source_full_content",
-                                     "matched_fragment", "secret_match_text", "email"]),
-          f"{label}: the named secret keys changed: {hidden}")
-    check(nested is not None, f"{label}: the nested secret-key detector is missing")
-    # Nothing may blank Title, AlarmText, AlarmPayload or an IoC column.
+    payload_gone, detector = policy(kql)
+    check(detector is not None, f"{label}: the secret-key detector is missing")
+    check(detector is not None and detector.pattern.startswith("(?i)"),
+          f"{label}: the secret-key detector must be case-insensitive")
+    check(detector is not None and detector.pattern.endswith('"\\s*:'),
+          f"{label}: the detector must match key names (a quote and a colon), never values")
+    # Nothing may blank Title, AlarmText, AlarmPayload or an IoC column, or shorten AlarmText.
     check(not re.search(r"\b(?:Title|AlarmText|IoC\w+)\s*=\s*iff", kql), f"{label}: a free-text column is conditionally blanked")
+    check(not re.search(r"\bAlarmText\b", kql) and not re.search(r"extend (?:Title|IoC\w+) =", kql),
+          f"{label}: the transform must not touch AlarmText, Title or the IoC columns")
     check("matches regex" not in kql and not re.search(r"extract_all\([^)]*(?:AlarmText|Title)", kql),
           f"{label}: the transform must not search free text")
     check(" where " not in kql, f"{label}: the transform must not drop rows")
-    check("ContentRemovedKeys = array_concat(_rk, _n)" in kql, f"{label}: removed top-level keys must be listed in ContentRemovedKeys")
+    check("extend ContentRemovedKeys = array_concat(" in kql and kql.count("pack_array(tostring(_n[") == 16,
+          f"{label}: ContentRemovedKeys must test 16 candidate positions")
+    check("isnotnull(_c[tostring(_n[0])])" in kql, f"{label}: ContentRemovedKeys must list only keys that exist at the top level")
     check(re.search(r"AlarmPayload = pack\('alarm_id'", kql) is not None, f"{label}: the AlarmPayload pack must stay")
 
     # new top-level and new content fields pass untouched
@@ -102,10 +111,21 @@ for label, rel in FILES.items():
         check(k not in payload_gone, f"{label}: {k} must not be dropped from AlarmDetails")
     check("alarm_text" in payload_gone and "tags" in payload_gone, f"{label}: AlarmPayload fields stay out of AlarmDetails")
 
-    # a named secret key goes, with its safe sibling kept and its name listed
-    r = apply(kql, alarm({"password": "x", "safe_sibling": 1, "email": "x"}))
-    check(r["Content"] == {"safe_sibling": 1} and r["ContentRemovedKeys"] == ["password", "email"],
-          f"{label}: password must leave by name and be listed")
+    # every one of the six named keys goes, in lower, Title and UPPER case, and is listed by its own name
+    for name in NAMED:
+        for form in (name, name.title(), name.upper()):
+            r = apply(kql, alarm({form: "x", "safe_sibling": 1}))
+            check(r["Content"] == {"safe_sibling": 1} and r["ContentRemovedKeys"] == [form],
+                  f"{label}: named key {form} must leave Content and be listed")
+    # every word of the detector removes a top-level key that contains it, in any case
+    for word in WORDS:
+        for form in (word, word.upper(), "x_" + word.title() + "_y"):
+            r = apply(kql, alarm({form: "x", "safe_sibling": 1}))
+            check(r["Content"] == {"safe_sibling": 1} and r["ContentRemovedKeys"] == [form],
+                  f"{label}: a key containing {word} ({form}) must leave Content and be listed")
+    # near misses stay
+    r = apply(kql, alarm({"secret_type": "api", "secret_detected": True, "xemailx": 1, "e_mail": 1, "emails": 1}))
+    check(len(r["Content"]) == 5 and r["ContentRemovedKeys"] == [], f"{label}: near-miss key names must stay")
 
     # an e-mail address or the word password in free text takes nothing away
     r = apply(kql, alarm({"k": 1}, title="leak for someone@example.invalid password", text="password someone@example.invalid"))
@@ -114,24 +134,28 @@ for label, rel in FILES.items():
     r = apply(kql, alarm({"description": "the password was reset by a@example.invalid"}))
     check(r["Content"] == {"description": "the password was reset by a@example.invalid"} and r["ContentRemovedKeys"] == [],
           f"{label}: a password word in a value must neither blank Content nor be reported as a key")
+    # AlarmText keeps its full length
+    r = apply(kql, alarm({"k": 1}, text="t" * 4000))
+    check(len(r["AlarmText"]) == 4000, f"{label}: AlarmText must keep its length")
 
-    # an unknown top-level password-like KEY leaves Content by name; the other keys stay
-    r = apply(kql, alarm({"user_password": "x", "api_key": 12345, "k": 1}))
-    check(r["Content"] == {"k": 1} and r["ContentRemovedKeys"] == ["user_password", "api_key"]
-          and r["Title"] and r["AlarmText"] and r["AlarmPayload"] and r["AlarmDetails"],
-          f"{label}: a top-level password-like key must leave Content by name and be listed")
-    # a nested one is a known limit: Content is never emptied for it, the name is still reported
-    r = apply(kql, alarm({"outer": {"user_password": "x"}, "k": 1}))
-    check(r["Content"] == {"outer": {"user_password": "x"}, "k": 1} and "user_password" in r["ContentRemovedKeys"],
-          f"{label}: a nested password-like key must not empty Content and must be named")
+    # a nested one is a known limit: it stays, Content is never emptied, and it is NOT listed as removed
+    r = apply(kql, alarm({"outer": {"user_password": "x", "Password": "x"}, "k": 1}))
+    check(r["Content"] == {"outer": {"user_password": "x", "Password": "x"}, "k": 1} and r["ContentRemovedKeys"] == [],
+          f"{label}: a nested password-like key must stay and must not be listed as removed")
+    # the same name at the top level and nested: the top-level one goes, it is listed once
+    r = apply(kql, alarm({"Password": "x", "outer": {"Password": "x"}, "k": 1}))
+    check(r["Content"] == {"outer": {"Password": "x"}, "k": 1} and r["ContentRemovedKeys"] == ["Password"],
+          f"{label}: a top-level key goes once even when the same name is nested")
+    # more than 16 hits ahead of a top-level key: the key still leaves Content, only the name list can miss it
+    r = apply(kql, alarm({"list": [{"Password": "x"}] * 20, "User_Password": "x", "k": 1}))
+    check("User_Password" not in r["Content"] and "k" in r["Content"], f"{label}: a top-level key must leave Content even behind many nested hits")
     # Content is assigned without a condition: a conditional assignment returned null in the live DCR
-    check("extend Content = bag_remove_keys(_cc, _n)" in kql, f"{label}: Content must be assigned unconditionally")
+    check("extend Content = _cc" in kql, f"{label}: Content must be assigned unconditionally")
+    check("_cc = bag_remove_keys(_c, _n)" in kql, f"{label}: Content must be the content bag minus the detected keys")
     for col in ("Content", "AlarmDetails", "ContentRemovedKeys", "ContentTruncated"):
         check(not re.search(r"extend " + col + r" = (?:iff|case|iif)\(", kql), f"{label}: {col} must not be assigned through iff/case")
     check("replace_regex" not in kql and "set_difference" not in kql and "bag_keys" not in kql,
           f"{label}: replace_regex, set_difference and bag_keys are rejected by the live DCR")
-    r = apply(kql, alarm({"secret_type": "api", "secret_detected": True}))
-    check(r["Content"] == {"secret_type": "api", "secret_detected": True}, f"{label}: secret_type/secret_detected are not secrets")
 
     # oversize is visible, not silent
     check(re.search(r"ContentTruncated = \(strlen\(tostring\(Content\)\) > 64000 or strlen\(tostring\(AlarmDetails\)\) > 64000 "
