@@ -50,8 +50,9 @@ def apply(kql, alarm):
     removed = [k for k in hidden if content.get(k) is not None]
     hits = nested.findall(json.dumps(kept, separators=(",", ":"), ensure_ascii=False)) if nested else []
     if hits:
-        removed += ["content"] + hits
-        kept = {}
+        # Content = bag_remove_keys(_cc, _n): a top-level key named like a secret goes, a nested one stays
+        removed += hits
+        kept = {k: v for k, v in kept.items() if k not in hits}
     details = {k: v for k, v in alarm.items() if k not in payload_gone}
     return {"Content": kept, "AlarmDetails": details, "ContentRemovedKeys": removed,
             "Title": alarm["title"], "AlarmText": alarm["text"], "AlarmPayload": alarm}
@@ -87,7 +88,7 @@ for label, rel in FILES.items():
     check("matches regex" not in kql and not re.search(r"extract_all\([^)]*(?:AlarmText|Title)", kql),
           f"{label}: the transform must not search free text")
     check(" where " not in kql, f"{label}: the transform must not drop rows")
-    check("ContentRemovedKeys = array_concat(_rk," in kql, f"{label}: removed top-level keys must be listed in ContentRemovedKeys")
+    check("ContentRemovedKeys = array_concat(_rk, _n)" in kql, f"{label}: removed top-level keys must be listed in ContentRemovedKeys")
     check(re.search(r"AlarmPayload = pack\('alarm_id'", kql) is not None, f"{label}: the AlarmPayload pack must stay")
 
     # new top-level and new content fields pass untouched
@@ -111,13 +112,24 @@ for label, rel in FILES.items():
     check(r["Content"] == {"k": 1} and r["Title"] and r["AlarmText"] and r["AlarmPayload"] and r["ContentRemovedKeys"] == [],
           f"{label}: free text with a mail address or 'password' must lose nothing")
     r = apply(kql, alarm({"description": "the password was reset by a@example.invalid"}))
-    check(r["Content"], f"{label}: a password word in a value must not blank Content")
+    check(r["Content"] == {"description": "the password was reset by a@example.invalid"} and r["ContentRemovedKeys"] == [],
+          f"{label}: a password word in a value must neither blank Content nor be reported as a key")
 
-    # an unknown nested password-like KEY blanks only Content and is named
-    r = apply(kql, alarm({"outer": {"user_password": "x"}, "k": 1}))
-    check(r["Content"] == {} and "content" in r["ContentRemovedKeys"] and "user_password" in r["ContentRemovedKeys"]
+    # an unknown top-level password-like KEY leaves Content by name; the other keys stay
+    r = apply(kql, alarm({"user_password": "x", "api_key": 12345, "k": 1}))
+    check(r["Content"] == {"k": 1} and r["ContentRemovedKeys"] == ["user_password", "api_key"]
           and r["Title"] and r["AlarmText"] and r["AlarmPayload"] and r["AlarmDetails"],
-          f"{label}: a nested password key must blank Content only and be named")
+          f"{label}: a top-level password-like key must leave Content by name and be listed")
+    # a nested one is a known limit: Content is never emptied for it, the name is still reported
+    r = apply(kql, alarm({"outer": {"user_password": "x"}, "k": 1}))
+    check(r["Content"] == {"outer": {"user_password": "x"}, "k": 1} and "user_password" in r["ContentRemovedKeys"],
+          f"{label}: a nested password-like key must not empty Content and must be named")
+    # Content is assigned without a condition: a conditional assignment returned null in the live DCR
+    check("extend Content = bag_remove_keys(_cc, _n)" in kql, f"{label}: Content must be assigned unconditionally")
+    for col in ("Content", "AlarmDetails", "ContentRemovedKeys", "ContentTruncated"):
+        check(not re.search(r"extend " + col + r" = (?:iff|case|iif)\(", kql), f"{label}: {col} must not be assigned through iff/case")
+    check("replace_regex" not in kql and "set_difference" not in kql and "bag_keys" not in kql,
+          f"{label}: replace_regex, set_difference and bag_keys are rejected by the live DCR")
     r = apply(kql, alarm({"secret_type": "api", "secret_detected": True}))
     check(r["Content"] == {"secret_type": "api", "secret_detected": True}, f"{label}: secret_type/secret_detected are not secrets")
 

@@ -354,11 +354,19 @@ def main():
         for kql in transforms(load(path)):
             if not kql or "AlarmPayload" not in kql:
                 continue
-            for needle in ("_cc = bag_remove_keys(", "AlarmDetails = bag_remove_keys(", "ContentRemovedKeys =", "Content = iff(", "ContentTruncated ="):
+            for needle in ("_cc = bag_remove_keys(", "AlarmDetails = bag_remove_keys(", "ContentRemovedKeys =", "Content = bag_remove_keys(_cc, _n)", "ContentTruncated ="):
                 if needle not in kql:
                     failures.append(f"transformKql in {label}: missing '{needle}'")
             if "matches regex" in kql or re.search(r"(?:Title|AlarmText|IoC\w+)\s*=\s*iff", kql):
                 failures.append(f"transformKql in {label}: free text must not be searched or blanked")
+            # A dynamic column assigned through iff/case/iif came back null in the live DCR (22 Dec 2026:
+            # Content null in 16/16 rows). Assign dynamic columns unconditionally.
+            for col in ("Content", "AlarmDetails", "ContentRemovedKeys", "AlarmPayload"):
+                if re.search(r"extend " + col + r" = (?:iff|iif|case)\(", kql):
+                    failures.append(f"transformKql in {label}: {col} (dynamic) must not be assigned through iff/case")
+            for fn in ("replace_regex(", "set_difference(", "bag_keys("):
+                if fn in kql:
+                    failures.append(f"transformKql in {label}: {fn[:-1]} is rejected by the live DCR")
 
     # An existing workspace must never be rewritten by the deployment. A workspace resource
     # in a template is a create-or-update, so an ungated one PUTs sku=PerGB2018 over the

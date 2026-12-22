@@ -369,12 +369,15 @@ environments that deploy the pieces separately -- see [below](#deploying-playboo
 | `AlarmPayload` | The fields the rules read (unchanged) |
 | `Content` | The alarm `content` object, without the keys named below |
 | `AlarmDetails` | Every other alarm field: history, notes, response, assignees, extra, the untruncated related entities and assets, and any field SOCRadar adds later |
-| `ContentRemovedKeys` | The names of the keys left out of `Content` |
+| `ContentRemovedKeys` | The names of the secret-like keys found in `content` (top-level ones are removed, nested ones are only reported) |
 
 Only keys named `password`, `credential_details`, `source_full_content`, `matched_fragment`,
 `secret_match_text` and `email` leave `Content`. Title, AlarmText, AlarmPayload and the IoC
-columns are never emptied. If a `content` object still holds a nested key named like a
-password, `Content` is empty for that alarm and the key name is in `ContentRemovedKeys`.
+columns are never emptied. A top-level `content` key whose name looks like a password or token
+(`password`, `passwd`, `pwd`, `api_key`, `apikey`, `private_key`, `auth_token`, `bearer_token`,
+`access_key` inside the name) leaves `Content` by name and is listed in `ContentRemovedKeys`.
+A key like that nested deeper stays in `Content` (the transform cannot rewrite values); its name
+is still listed in `ContentRemovedKeys`, so `Content` is never emptied for it.
 `ContentTruncated` is true when a value is over the 64 KB field limit.
 Alarms imported before an upgrade have empty `Content` and `AlarmDetails`.
 
