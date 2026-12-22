@@ -914,6 +914,10 @@ This repository is the standalone one-click deployment. It provisions the infras
 
 The same integration is also available as a Microsoft Sentinel Solution via **Content Hub -> SOCRadar**. In that distribution, the infrastructure is provisioned inside the Alarm Import playbook template so it shows up under **Automation -> Playbook templates**. Both paths end up with the same workspace state; choose whichever fits your installation workflow.
 
+## API contract tests
+
+The [Postman collection](postman/README.md) checks, read-only, how the SOCRadar incidents API behaves for the status and severity filters this integration uses.
+
 ## Support
 
 - **Detailed Documentation (SOCRadar customers):** [Microsoft Azure Sentinel Integration (Bi-Directional)](https://help.socradar.io/hc/en-us/articles/41316851769745-Microsoft-Azure-Sentinel-Integration-Bi-Directional)
