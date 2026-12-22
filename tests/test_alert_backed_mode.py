@@ -744,8 +744,9 @@ if root_nested:
         for cat, q in queries.items():
             used = set(re.findall(r"AlarmPayload\['(\w+)'\]", q))
             check(used <= kept, f"{cat} rule reads payload keys the DCR transform drops: {sorted(used - kept)}")
-        check("credential_details" not in dcr_kql and "username" not in dcr_kql,
-              "the DCR transform must not keep the exposed credential itself")
+        pack_part = dcr_kql.split("AlarmPayload = pack(", 1)[-1]
+        check("credential_details" not in pack_part and "username" not in pack_part,
+              "the AlarmPayload pack must not keep the exposed credential itself")
     ids = root["variables"]
     check(ids.get("alertBackedRuleId") == "[guid(variables('workspaceResourceId'), 'socradar-alert-backed-rule')]",
           "the catch-all must keep the original rule id, or an upgrade adds a second rule for the same alarms")

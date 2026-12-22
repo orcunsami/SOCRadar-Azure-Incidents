@@ -70,8 +70,11 @@ for resource in root["resources"]:
         continue
     for stream, decl in (resource["properties"].get("streamDeclarations") or {}).items():
         stream_columns = {c["name"] for c in decl["columns"]}
+        # Columns the transform adds (extend X =) belong to the table, not to the stream.
+        added = {m for flow in resource["properties"].get("dataFlows", [])
+                 for m in re.findall(r"extend (\w+) =", flow.get("transformKql") or "") if not m.startswith("_")}
         for table, columns in declared.items():
-            if set(columns) == stream_columns:
+            if set(columns) - added == stream_columns - added:
                 break
         else:
             failures.append(f"data collection rule {resource['name']} declares a stream that matches "

@@ -360,6 +360,30 @@ is kept as it was.
 One deployment installs all of the above. The templates under `Playbooks/` exist for
 environments that deploy the pieces separately -- see [below](#deploying-playbooks-separately-not-recommended).
 
+## What the alarm table keeps
+
+`SOCRadar_Alarms_CL` keeps the alarm in four dynamic columns:
+
+| Column | Holds |
+|---|---|
+| `AlarmPayload` | The fields the rules read (unchanged) |
+| `Content` | The alarm `content` object, without the keys named below |
+| `AlarmDetails` | Every other alarm field: history, notes, response, assignees, extra, the untruncated related entities and assets, and any field SOCRadar adds later |
+| `ContentRemovedKeys` | The names of the keys left out of `Content` |
+
+Only keys named `password`, `credential_details`, `source_full_content`, `matched_fragment`,
+`secret_match_text` and `email` leave `Content`. Title, AlarmText, AlarmPayload and the IoC
+columns are never emptied. If a `content` object still holds a nested key named like a
+password, `Content` is empty for that alarm and the key name is in `ContentRemovedKeys`.
+`ContentTruncated` is true when a value is over the 64 KB field limit.
+Alarms imported before an upgrade have empty `Content` and `AlarmDetails`.
+
+```kusto
+SOCRadar_Alarms_CL
+| where TimeGenerated > ago(1d)
+| project AlarmId, Title, Notes = AlarmDetails.notes, History = AlarmDetails.history, Description = Content.description, ContentRemovedKeys
+```
+
 ## Incident Labels
 
 Every imported incident carries these labels. Sync and the hunting queries read them, so they

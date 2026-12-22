@@ -349,6 +349,16 @@ def main():
         for kql in transforms(load(path)):
             if not kql or "pack(" not in kql:
                 failures.append(f"transformKql in {label}: missing the pack() allow-list (value: {str(kql)[:60]})")
+        # Alarms keep every field: the Content and AlarmDetails columns carry what the pack
+        # leaves out, and only keys named as secrets are removed, never by searching text.
+        for kql in transforms(load(path)):
+            if not kql or "AlarmPayload" not in kql:
+                continue
+            for needle in ("_cc = bag_remove_keys(", "AlarmDetails = bag_remove_keys(", "ContentRemovedKeys =", "Content = iff(", "ContentTruncated ="):
+                if needle not in kql:
+                    failures.append(f"transformKql in {label}: missing '{needle}'")
+            if "matches regex" in kql or re.search(r"(?:Title|AlarmText|IoC\w+)\s*=\s*iff", kql):
+                failures.append(f"transformKql in {label}: free text must not be searched or blanked")
 
     # An existing workspace must never be rewritten by the deployment. A workspace resource
     # in a template is a create-or-update, so an ungated one PUTs sku=PerGB2018 over the
