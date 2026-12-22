@@ -39,7 +39,7 @@
                   "const shift = parseInt(pm.environment.get('windowShiftDays') || '0') * 86400;",
                   "const now = Math.floor(Date.now()/1000) + shift;",
                   "pm.collectionVariables.set('windowEnd', String(now));",
-                  "pm.collectionVariables.set('windowStart', String(now - 30*86400));",
+                  "pm.collectionVariables.set('windowStart', String(now - (parseInt(pm.environment.get('windowDays') || '30'))*86400));",
                   "['ran_a','ran_b','ran_c','ran_d','ran_e','skip_a','skip_b','skip_c','skip_d','skip_e','skip_f','rl','inc','eWalkPage','eAgg','walkPage','walkIds','backoffMs','tot_all','tot_open','tot_hold','tot_closed','tot_info','tot_low','tot_medium','tot_high','tot_critical','tot_h_open','tot_h_hold','tot_h_closed','lastPage','beyondPage'].forEach(function(k){ pm.collectionVariables.unset(k); });",
                   "pm.collectionVariables.set('walkPage','1');",
                   "pm.collectionVariables.set('eWalkPage','1');",
