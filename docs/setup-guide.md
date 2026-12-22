@@ -46,7 +46,7 @@ The deployment takes about 1-2 minutes. With default minute polling and open ala
 
 ## 2.1 Custom deployment form
 
-Check the subscription. Leave every field you are not told to change.
+Check the subscription. Leave every field you are not told to change. The screenshots use example values.
 
 7. **Resource group**: the one that already holds your Microsoft Sentinel workspace. **Create new** works with **Create workspace** set to **Yes** in step 10.
 8. **Region**: the region of that resource group.
@@ -54,12 +54,21 @@ Check the subscription. Leave every field you are not told to change.
 10. **Create workspace**: **No** uses the existing workspace. Choose **Yes** to create the workspace and enable Microsoft Sentinel. Leave **Workspace region (optional)** and **Workspace resource group (optional)** blank to use the deployment scope.
 11. **SOCRadar API key**: paste the key from 3.
 12. **Company ID**: enter the number from 5.
+
+![Custom deployment - Basics](images/2-1-custom-deployment.jpg)
+
 13. From **Basics**, select **Scheduling**, then **Incidents and Sync**.
     - **Scheduling**: **Import schedule** defaults to **Keep the current schedule (recommended)**. Choose **Every few minutes** to use **Polling interval (minutes)**, which defaults to 5 and also applies to Sync. For a daily schedule, choose an hour and set **Import time zone**. **Initial lookback (minutes)** defaults to 600 and accepts 10-10080. Daily Import uses at least 1515 minutes when no checkpoint exists.
+
+    ![Scheduling](images/2-1-scheduling.jpg)
+
     - **Incidents and Sync**: keep **Incident mode** at **AlertBacked** for the Defender flow in this guide. Select at least one of **Open**, **On hold** and **Closed**, and at least one severity. **Open** and all five severities are selected by default. In AlertBacked mode closed alarms go to the alarms table without opening incidents. **Sync severity** defaults to **Yes** and only raises the SOCRadar severity.
+
+    ![Incidents and Sync](images/2-1-incidents-sync.jpg)
+
 14. Select **Additional features**, review the defaults, then select **Review + create** and **Create**. Takes 1-2 minutes.
 
-![Custom deployment](images/2-1-custom-deployment.jpg)
+![Review + create](images/2-1-review.jpg)
 
 ## 2.2 Deployment complete
 
