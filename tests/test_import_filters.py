@@ -96,7 +96,7 @@ def evaluator(variables, parameters, context=None):
 
 
 def reference(open_, on_hold, closed, sev):
-    """What the Orçun spec says, written without reading the template."""
+    """What the ordered spec says, written without reading the template."""
     statuses, allowed_status = [], []
     for sel, token, members in ((open_, "OPEN", ["OPEN"]), (on_hold, "ON_HOLD", ON_HOLD), (closed, "CLOSED", CLOSED)):
         if sel:
