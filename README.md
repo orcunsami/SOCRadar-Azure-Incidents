@@ -219,6 +219,7 @@ in the Import resource group.
 
 Every deployment enables both Import and Sync Logic Apps, even if you disabled them previously.
 Review their state after upgrading.
+Before redeploying, disable Import and wait for pending incidents, as in the [update steps](docs/setup-guide.md#70-before-and-after-updating-an-existing-deployment).
 
 **`IncidentMode` now defaults to `AlertBacked`.** Redeploying an install that ran `Direct` without
 setting the parameter switches it: the first import reads the window once more and every alarm in
@@ -655,6 +656,7 @@ What is different in `AlertBacked`:
   20 to 30 minutes after the import (measured 19 to 30), not 3 to 11. An
   alarm stays eligible for a day after it is written; if the rule does not run for longer than
   that, the alarm never gets an alert.
+- Redeploying while imported open alarms still wait for their incident can open two incidents for each; see the [update steps](docs/setup-guide.md#70-before-and-after-updating-an-existing-deployment).
 - Upgrading a single-rule `AlertBacked` install to the five rules: the old rule keeps its id and
   becomes `Other alarms` (and now carries MITRE tactics; a redeploy updates the rule in place); four new rules are added next to it, and the labeling automation rule
   now lists all five. An alarm the old rule alerted in its last run before the redeploy can be
