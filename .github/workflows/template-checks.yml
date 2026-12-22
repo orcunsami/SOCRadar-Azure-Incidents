@@ -143,6 +143,21 @@ jobs:
       - name: Import integrity test catches every deliberate break
         run: python3 tests/mutate_import_integrity.py
 
+      - name: Alarm fields survive into the table, only named secret keys are dropped
+        run: python3 tests/test_alarm_field_loss.py
+
+      - name: The field-loss test actually fails when a field is lost
+        run: python3 tests/mutate_field_loss.py
+
+      - name: Import status and severity selection reaches the SOCRadar call and the gates
+        run: python3 tests/test_import_filters.py
+
+      - name: The selection test actually fails when the selection breaks
+        run: python3 tests/mutate_import_filters.py
+
+      - name: On hold alarms open incidents only when selected, rules otherwise unchanged
+        run: python3 tests/test_onhold_rules.py
+
       - name: No secrets in tracked files
         run: |
           set -e
