@@ -273,8 +273,8 @@ Nothing on the SOCRadar side reports back, so the evidence is in your portal:
 | Deployment | Resource group > **Deployments** | `Succeeded`, about a minute |
 | Logic Apps | `SOCRadar-Alarm-Import` and `SOCRadar-Alarm-Sync` | **Enabled**; **Run history** shows `Succeeded` runs on the configured schedule |
 | Rules | Microsoft Sentinel > **Analytics** | Five `SOCRadar - ...` rules, **Enabled** |
-| Data | **Logs** > `SOCRadar_Alarms_CL` | In a measured new workspace with default minute polling, first rows were ingested and visible about 9 to 11 minutes after Create |
-| Incident | Microsoft Sentinel or Microsoft Defender incident list | Allow 20 to 30 minutes after the alarm is imported (about 32 to 37 minutes after Create for the first incidents and alerts in the measured new workspace with default minute polling). Daily mode waits for its scheduled window before importing. In Defender, reset the Priority score filter first (see [Microsoft Defender portal](#microsoft-defender-portal)) |
+| Data | **Logs** > `SOCRadar_Alarms_CL` | New workspace, default minute polling: first rows appear about 10 minutes after Create |
+| Incident | Microsoft Sentinel or Microsoft Defender incident list | New workspace, default minute polling: first incidents appear about 30 to 40 minutes after Create. Later ones take 20 to 30 minutes after the alarm is imported. Daily mode waits for its scheduled window before importing. In Defender, reset the Priority score filter first (see [Microsoft Defender portal](#microsoft-defender-portal)) |
 | Workbook | **SOCRadar Dashboard** | Alarm counts, incident numbers, sync status |
 
 A `401` in the Import run history means the key does not belong to this company; `402` means no
