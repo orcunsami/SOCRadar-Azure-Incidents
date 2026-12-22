@@ -185,7 +185,11 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 | `ImportDailyHour` | `Keep` | Keep a supported daily Import schedule. Select `Off` for minute polling or `0` to `23` for a new daily hour |
 | `ImportTimeZone` | `GMT Standard Time` | Windows time zone for a newly selected Import hour. The default follows UK local time |
 | `InitialLookbackMinutes` | `600` | First-run lookback in minutes, 10 to 10080. Daily Import uses at least 1515. |
-| `ImportAllStatuses` | `false` | `true` imports RESOLVED / FALSE_POSITIVE / MITIGATED too, as already-closed incidents -- see [Importing closed alarms](#importing-closed-alarms) |
+| `ImportOpen` | `true` | Import OPEN alarms |
+| `ImportOnHold` | `false` | Import ON HOLD alarms (INVESTIGATING, PENDING_INFO, LEGAL_REVIEW, VENDOR_ASSESSMENT). In `AlertBacked` mode they also open incidents |
+| `ImportClosed` | `false` | Import closed alarms (RESOLVED, FALSE_POSITIVE, DUPLICATE, PROCESSED_INTERNALLY, MITIGATED, NOT_APPLICABLE). In `AlertBacked` mode they arrive only in `SOCRadar_Alarms_CL`, never as incidents |
+| `ImportCritical`, `ImportHigh`, `ImportMedium`, `ImportLow`, `ImportInfo` | `true` | Severities to import. When every box of a group is selected, that filter is not sent to SOCRadar |
+| `ImportAllStatuses` | `false` | Legacy switch kept for existing installs: `true` means all three statuses, whatever the boxes say. The form no longer shows it -- see [Importing closed alarms](#importing-closed-alarms) |
 | `IncidentMode` | `AlertBacked` | `AlertBacked` writes the alarms to `SOCRadar_Alarms_CL` and a scheduled analytics rule raises one alert and one incident per alarm, which is what makes them show up in the Microsoft Defender portal. `Direct` creates the incidents from the import Logic App; they never reach the Defender portal, and it is the only value that works when the workspace is in another resource group -- see [Incident mode](#incident-mode) |
 | `SyncSeverity` | `true` | Push the Microsoft Sentinel severity back to SOCRadar on close. Raise-only, a severity is never lowered -- see [Severity write-back](#severity-write-back) |
 | `EnableIoCEnrichment` | `true` | Attach IP/domain/URL indicators from the alarm to the incident as entities (see [IoC Entity Enrichment](#ioc-entity-enrichment)) |
@@ -197,7 +201,9 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 | `TableRetentionDays` | `365` | Retention for custom tables (30-730) |
 
 For example, select `12` to run Import from 12:00 to 12:55 in the selected time zone.
-Import only takes OPEN alarms when `ImportAllStatuses` is `false` (the default).
+Import only takes OPEN alarms by default. Select at least one status and one severity, otherwise the deployment stops with a message naming the switches.
+The selection is sent as repeated parameters (`status=OPEN&status=ON_HOLD`). If SOCRadar returns an alarm outside the selection, or `is_success=false`, the run ends Failed and the checkpoint does not move.
+An alarm that was outside the filter and later enters the selection (for example, it moves to On hold) arrives only through the daily five-day rescan.
 If the daily window always ends before 09:00 UTC, the five-day rescan does not run.
 `Keep` preserves once-a-day schedules (Day/1 with one hour, or every 24 hours), including the start time and time zone. Minute slots
 must be at least five minutes apart. To fix the minute of the hour, set `minutes` or `startTime`,
@@ -682,10 +688,10 @@ so switch them off in the portal.
 
 ## Importing closed alarms
 
-With `ImportAllStatuses=false` (default) only OPEN alarms are imported, as active incidents
+With the default selection (`ImportOpen` only) only OPEN alarms are imported, as active incidents
 through the Microsoft Sentinel connector.
 
-With `ImportAllStatuses=true` every other status is imported too, as an incident that is created
+With `ImportClosed`, `ImportOnHold` or the legacy `ImportAllStatuses=true`, those statuses are imported too (Direct mode), as an incident that is created
 already closed with the classification mapped from the alarm status:
 
 | SOCRadar status | Microsoft Sentinel classification | Classification reason |
