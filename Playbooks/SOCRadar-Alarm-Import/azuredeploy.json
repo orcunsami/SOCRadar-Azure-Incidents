@@ -1462,7 +1462,7 @@
                                                         "actions": {
                                                             "Map_Severity": {
                                                                 "type": "Compose",
-                                                                "inputs": "@if(or(equals(items('For_Each_Alarm')?['alarm_risk_level'], 'CRITICAL'), equals(items('For_Each_Alarm')?['alarm_risk_level'], 'HIGH')), 'High', if(equals(items('For_Each_Alarm')?['alarm_risk_level'], 'MEDIUM'), 'Medium', 'Low'))",
+                                                                "inputs": "@if(or(equals(toUpper(coalesce(items('For_Each_Alarm')?['alarm_risk_level'], '')), 'CRITICAL'), equals(toUpper(coalesce(items('For_Each_Alarm')?['alarm_risk_level'], '')), 'HIGH')), 'High', if(equals(toUpper(coalesce(items('For_Each_Alarm')?['alarm_risk_level'], '')), 'MEDIUM'), 'Medium', 'Low'))",
                                                                 "runAfter": {}
                                                             },
                                                             "Build_Tags": {
@@ -1480,7 +1480,7 @@
                                                                     "or": [
                                                                         {
                                                                             "equals": [
-                                                                                "@coalesce(items('For_Each_Alarm')?['status'], 'OPEN')",
+                                                                                "@toUpper(coalesce(items('For_Each_Alarm')?['status'], 'OPEN'))",
                                                                                 "OPEN"
                                                                             ]
                                                                         },
@@ -1494,7 +1494,7 @@
                                                                                 },
                                                                                 {
                                                                                     "equals": [
-                                                                                        "@contains(createArray('INVESTIGATING','PENDING_INFO','LEGAL_REVIEW','VENDOR_ASSESSMENT'), coalesce(items('For_Each_Alarm')?['status'], 'OPEN'))",
+                                                                                        "@contains(createArray('INVESTIGATING','PENDING_INFO','LEGAL_REVIEW','VENDOR_ASSESSMENT'), toUpper(coalesce(items('For_Each_Alarm')?['status'], 'OPEN')))",
                                                                                         true
                                                                                     ]
                                                                                 }
@@ -1613,7 +1613,7 @@
                                                                     "actions": {
                                                                         "Map_Classification": {
                                                                             "type": "Compose",
-                                                                            "inputs": "@if(equals(items('For_Each_Alarm')?['status'], 'FALSE_POSITIVE'), 'FalsePositive', if(equals(items('For_Each_Alarm')?['status'], 'MITIGATED'), 'BenignPositive', if(equals(items('For_Each_Alarm')?['status'], 'RESOLVED'), 'TruePositive', 'Undetermined')))",
+                                                                            "inputs": "@if(equals(toUpper(coalesce(items('For_Each_Alarm')?['status'], '')), 'FALSE_POSITIVE'), 'FalsePositive', if(equals(toUpper(coalesce(items('For_Each_Alarm')?['status'], '')), 'MITIGATED'), 'BenignPositive', if(equals(toUpper(coalesce(items('For_Each_Alarm')?['status'], '')), 'RESOLVED'), 'TruePositive', 'Undetermined')))",
                                                                             "runAfter": {}
                                                                         },
                                                                         "Map_ClassificationReason": {

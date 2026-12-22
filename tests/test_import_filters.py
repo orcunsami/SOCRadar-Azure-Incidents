@@ -255,8 +255,29 @@ for label, rel in FILES.items():
         check(len(got[0]) == 3 and got[1] is True, f"{tag}: with every box selected nothing is skipped or failed")
 
     # Direct mode: an ON HOLD alarm is an active incident only when On hold is selected
-    openstatus = loop["For_Each_Alarm"]["actions"]["Check_If_Should_Import"]["actions"]["Check_If_Already_Exists"]["else"]["actions"]["Check_If_Open_Status"]["expression"]
+    direct = loop["For_Each_Alarm"]["actions"]["Check_If_Should_Import"]["actions"]["Check_If_Already_Exists"]["else"]["actions"]
+    openstatus = direct["Check_If_Open_Status"]["expression"]
     check(json.dumps(openstatus).count("ImportOnHold") == 1 and "INVESTIGATING" in json.dumps(openstatus), f"{label}: Direct mode must treat ON HOLD as active only with ImportOnHold")
+    # The page accepts known values regardless of case. Subsequent Direct incident
+    # decisions must use that same interpretation, including status/classification.
+    for status in ["OPEN"] + ON_HOLD + CLOSED + ["UNKNOWN", "", None]:
+        spellings = (status, status.lower(), status.title()) if status else (status,)
+        for spelling in spellings:
+            for hold in (False, True):
+                run = evaluator({}, {"ImportOnHold": hold}, {"items": al("HIGH", spelling)})
+                open_gate = openstatus["or"][0]["equals"]
+                hold_gate = openstatus["or"][1]["and"]
+                active = run(open_gate[0]) == open_gate[1] or all(run(c["equals"][0]) == c["equals"][1] for c in hold_gate)
+                check(active == (status in ("OPEN", None) or (hold and status in ON_HOLD)),
+                      f"{label}: Direct active incident decision differs for {spelling}, On hold={hold}")
+            mapping = direct["Check_If_Open_Status"]["else"]["actions"]["Map_Classification"]["inputs"]
+            want = {"FALSE_POSITIVE": "FalsePositive", "MITIGATED": "BenignPositive", "RESOLVED": "TruePositive"}.get(status, "Undetermined")
+            check(run(mapping) == want, f"{label}: classification differs for {spelling}")
+    for severity, want in (("CRITICAL", "High"), ("HIGH", "High"), ("MEDIUM", "Medium"), ("LOW", "Low"), ("INFO", "Low"), ("UNKNOWN", "Low"), ("", "Low"), (None, "Low")):
+        spellings = (severity, severity.lower(), severity.title()) if severity else (severity,)
+        for spelling in spellings:
+            run = evaluator({}, {}, {"items": al(spelling, "OPEN")})
+            check(run(direct["Map_Severity"]["inputs"]) == want, f"{label}: Direct severity differs for {spelling}")
 
     # the form is a Sentinel- and Defender-friendly: no filter text in tags, nothing else changed in the call
     check(call["headers"]["User-Agent"].startswith("SOCRadar-Azure-Sentinel-Incidents-Import"), f"{label}: User-Agent must stay")
