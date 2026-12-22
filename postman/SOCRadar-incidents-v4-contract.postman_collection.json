@@ -1,0 +1,2903 @@
+{
+  "info": {
+    "name": "SOCRadar incidents v4 - API contract tests",
+    "description": "Read-only GET tests that prove how GET /api/company/{id}/incidents/v4 behaves (filters, pagination, fields, errors). Red test = API behavior changed. Run once, no parallel (1 request/second).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://platform.socradar.com"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// 1 request per second, longer after a 429",
+          "const extra = parseInt(pm.collectionVariables.get('backoffMs') || '0');",
+          "pm.collectionVariables.set('backoffMs', '0');",
+          "setTimeout(function(){}, 1100 + extra);"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup",
+      "item": [
+        {
+          "name": "0.1 Setup: pin the time window and reach the API",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const now = Math.floor(Date.now()/1000);",
+                  "pm.collectionVariables.set('windowEnd', String(now));",
+                  "pm.collectionVariables.set('windowStart', String(now - 30*86400));",
+                  "['walkPage','walkIds','backoffMs','tot_all','tot_open','tot_hold','tot_closed','tot_info','tot_low','tot_medium','tot_high','tot_critical','tot_h_open','tot_h_hold','tot_h_closed','lastPage','beyondPage'].forEach(function(k){ pm.collectionVariables.unset(k); });",
+                  "pm.collectionVariables.set('walkPage','1');",
+                  "pm.collectionVariables.set('walkIds','[]');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "pm.test('Response data is an object with alarms, total_pages and total_records when include_total_records=true', function(){ pm.expect(D && !Array.isArray(D)).to.eql(true); pm.expect(Object.keys(D).sort()).to.eql(['alarms','total_pages','total_records']); });",
+                  "save('tot_setup', total);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a Status",
+      "item": [
+        {
+          "name": "a1 No status filter: baseline total",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "save('tot_all', total);",
+                  "pm.test('total_records is a number', function(){ pm.expect(total).to.be.a('number'); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "a2 status=OPEN returns only its own group",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "save('tot_open', total);",
+                  "allIn('Every alarm returned for status=OPEN has a status in [\"OPEN\"]', 'status', [\"OPEN\"]);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&status=OPEN",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "status",
+                  "value": "OPEN"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "a3 status=ON_HOLD returns only its own group",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "save('tot_hold', total);",
+                  "allIn('Every alarm returned for status=ON_HOLD has a status in [\"PENDING_INFO\"]', 'status', [\"PENDING_INFO\"]);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&status=ON_HOLD",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "status",
+                  "value": "ON_HOLD"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "a4 status=CLOSED returns only its own group",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "save('tot_closed', total);",
+                  "allIn('Every alarm returned for status=CLOSED has a status in [\"DUPLICATE\", \"FALSE_POSITIVE\", \"MITIGATED\", \"NOT_APPLICABLE\", \"RESOLVED\"]', 'status', [\"DUPLICATE\", \"FALSE_POSITIVE\", \"MITIGATED\", \"NOT_APPLICABLE\", \"RESOLVED\"]);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&status=CLOSED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "status",
+                  "value": "CLOSED"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "a5 Repeated status params (status=OPEN&status=ON_HOLD) are OR-ed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "allIn('Alarms are only OPEN or PENDING_INFO', 'status', ['OPEN','PENDING_INFO']);",
+                  "rel('Repeated status=OPEN&status=ON_HOLD total equals OPEN total + ON_HOLD total', total, num('tot_open') + num('tot_hold'));",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&status=OPEN&status=ON_HOLD",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "status",
+                  "value": "OPEN"
+                },
+                {
+                  "key": "status",
+                  "value": "ON_HOLD"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "a6 All three status groups together equal no filter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "rel('status=OPEN+ON_HOLD+CLOSED total equals the unfiltered total', total, num('tot_all'));",
+                  "rel('No status filter total equals OPEN + ON_HOLD + CLOSED totals (no hidden status group)', num('tot_all'), num('tot_open') + num('tot_hold') + num('tot_closed'));",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&status=OPEN&status=ON_HOLD&status=CLOSED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "status",
+                  "value": "OPEN"
+                },
+                {
+                  "key": "status",
+                  "value": "ON_HOLD"
+                },
+                {
+                  "key": "status",
+                  "value": "CLOSED"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "b Severity",
+      "item": [
+        {
+          "name": "b1 severities=LOW returns only LOW alarms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "save('tot_low', total);",
+                  "allIn('Every alarm returned for severities=LOW has alarm_risk_level=LOW', 'alarm_risk_level', ['LOW']);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&severities=LOW",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "severities",
+                  "value": "LOW"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "b2 severities=MEDIUM returns only MEDIUM alarms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "save('tot_medium', total);",
+                  "allIn('Every alarm returned for severities=MEDIUM has alarm_risk_level=MEDIUM', 'alarm_risk_level', ['MEDIUM']);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&severities=MEDIUM",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "severities",
+                  "value": "MEDIUM"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "b3 severities=HIGH returns only HIGH alarms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "save('tot_high', total);",
+                  "allIn('Every alarm returned for severities=HIGH has alarm_risk_level=HIGH', 'alarm_risk_level', ['HIGH']);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&severities=HIGH",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "severities",
+                  "value": "HIGH"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "b4 severities=CRITICAL returns only CRITICAL alarms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "save('tot_critical', total);",
+                  "allIn('Every alarm returned for severities=CRITICAL has alarm_risk_level=CRITICAL', 'alarm_risk_level', ['CRITICAL']);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&severities=CRITICAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "severities",
+                  "value": "CRITICAL"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "b5 severities=INFO returns only INFO alarms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "save('tot_info', total);",
+                  "allIn('Every alarm returned for severities=INFO has alarm_risk_level=INFO', 'alarm_risk_level', ['INFO']);",
+                  "pm.test('severities=INFO is accepted (HTTP 200, is_success=true), it is not an error', function(){ pm.expect(J && J.is_success).to.eql(true); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&severities=INFO",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "severities",
+                  "value": "INFO"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "b6 Repeated severities params (LOW and HIGH) are OR-ed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "allIn('Alarms are only LOW or HIGH', 'alarm_risk_level', ['LOW','HIGH']);",
+                  "rel('Repeated severities=LOW&severities=HIGH total equals LOW total + HIGH total', total, num('tot_low') + num('tot_high'));",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&severities=LOW&severities=HIGH",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "severities",
+                  "value": "LOW"
+                },
+                {
+                  "key": "severities",
+                  "value": "HIGH"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "b7 All severities together equal no filter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "rel('Unfiltered total equals LOW+MEDIUM+HIGH+CRITICAL+INFO totals (a new risk level would break this)', num('tot_all'), num('tot_low') + num('tot_medium') + num('tot_high') + num('tot_critical') + num('tot_info'));",
+                  "rel('All five severities in one request equal the unfiltered total', total, num('tot_all'));",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&severities=LOW&severities=MEDIUM&severities=HIGH&severities=CRITICAL&severities=INFO",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "severities",
+                  "value": "LOW"
+                },
+                {
+                  "key": "severities",
+                  "value": "MEDIUM"
+                },
+                {
+                  "key": "severities",
+                  "value": "HIGH"
+                },
+                {
+                  "key": "severities",
+                  "value": "CRITICAL"
+                },
+                {
+                  "key": "severities",
+                  "value": "INFO"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "c Status + Severity together",
+      "item": [
+        {
+          "name": "c1 status=OPEN + severities=HIGH are AND-ed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "save('tot_h_open', total);",
+                  "allIn('Every alarm has a status in [\"OPEN\"] (status filter holds with severity filter)', 'status', [\"OPEN\"]);",
+                  "allIn('Every alarm is HIGH (severity filter holds with status filter)', 'alarm_risk_level', ['HIGH']);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&status=OPEN&severities=HIGH",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "status",
+                  "value": "OPEN"
+                },
+                {
+                  "key": "severities",
+                  "value": "HIGH"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "c2 status=ON_HOLD + severities=HIGH are AND-ed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "save('tot_h_hold', total);",
+                  "allIn('Every alarm has a status in [\"PENDING_INFO\"] (status filter holds with severity filter)', 'status', [\"PENDING_INFO\"]);",
+                  "allIn('Every alarm is HIGH (severity filter holds with status filter)', 'alarm_risk_level', ['HIGH']);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&status=ON_HOLD&severities=HIGH",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "status",
+                  "value": "ON_HOLD"
+                },
+                {
+                  "key": "severities",
+                  "value": "HIGH"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "c3 status=CLOSED + severities=HIGH are AND-ed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "save('tot_h_closed', total);",
+                  "allIn('Every alarm has a status in [\"DUPLICATE\", \"FALSE_POSITIVE\", \"MITIGATED\", \"NOT_APPLICABLE\", \"RESOLVED\"] (status filter holds with severity filter)', 'status', [\"DUPLICATE\", \"FALSE_POSITIVE\", \"MITIGATED\", \"NOT_APPLICABLE\", \"RESOLVED\"]);",
+                  "allIn('Every alarm is HIGH (severity filter holds with status filter)', 'alarm_risk_level', ['HIGH']);",
+                  "rel('HIGH alarms split by status group (OPEN + ON_HOLD + CLOSED) add up to the HIGH total', num('tot_h_open') + num('tot_h_hold') + num('tot_h_closed'), num('tot_high'));",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&status=CLOSED&severities=HIGH",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "status",
+                  "value": "CLOSED"
+                },
+                {
+                  "key": "severities",
+                  "value": "HIGH"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "d Pagination",
+      "item": [
+        {
+          "name": "d1 Page walk: page sizes add up, no duplicate alarm_id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "const p = num('walkPage'); const ids = JSON.parse(pm.collectionVariables.get('walkIds') || '[]');",
+                  "okAnswer();",
+                  "alarms.forEach(function(x){ ids.push(x.alarm_id); }); save('walkIds', JSON.stringify(ids));",
+                  "const tp = D && D.total_pages;",
+                  "if (total !== 0 && p < tp && p < 50) { save('walkPage', p + 1); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "save('lastPage', tp); save('beyondPage', (tp || 0) + 1);",
+                  "if (total === 0) { skip('Pagination walk'); return; }",
+                  "pm.test('Walking every page returns exactly total_records alarms (page sizes add up)', function(){ pm.expect(ids.length, 'walked=' + ids.length + ' total_records=' + total).to.eql(total); });",
+                  "pm.test('No alarm_id appears on two pages (no duplicates while paging)', function(){ pm.expect(ids.length - new Set(ids).size).to.eql(0); });",
+                  "pm.test('total_pages equals ceil(total_records / limit)', function(){ pm.expect(tp).to.eql(Math.ceil(total / 100)); });",
+                  "pm.test('Pagination walk was not cut short by the 50 page safety cap', function(){ pm.expect(p).to.be.at.most(tp); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&page={{walkPage}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "page",
+                  "value": "{{walkPage}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "d2 A page past the last one is 200 with an empty list, not an error",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "if (isNaN(num('lastPage')) || num('lastPage') === 0) { skip('Page past the last'); return; }",
+                  "pm.test('Page past the last has an empty alarms array', function(){ pm.expect(alarms.length).to.eql(0); });",
+                  "pm.test('total_records stays the same on a page past the last', function(){ pm.expect(total).to.eql(num('tot_all')); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&page={{beyondPage}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "page",
+                  "value": "{{beyondPage}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "d3 Without include_total_records=true, data is a bare array (shape changes)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "pm.test('data is an array of alarms (not an object) when include_total_records is missing', function(){ pm.expect(Array.isArray(D)).to.eql(true); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&limit=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "d4 limit above 100 is not capped",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "if (!(num('tot_all') > 100)) { skip('limit=101 needs more than 100 alarms'); return; }",
+                  "pm.test('limit=101 returns 101 alarms (no silent cap at 100)', function(){ pm.expect(alarms.length).to.eql(101); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "101"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "e Field contract",
+      "item": [
+        {
+          "name": "e1 Every alarm has the expected top-level fields and value sets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "if (!alarms.length) { skip('Field contract'); return; }",
+                  "const FIELDS = [\"alarm_asset\", \"alarm_assignees\", \"alarm_id\", \"alarm_related_assets\", \"alarm_related_entities\", \"alarm_response\", \"alarm_risk_level\", \"alarm_text\", \"alarm_type_details\", \"approved_by\", \"content\", \"date\", \"extra\", \"history\", \"is_approved\", \"last_notification_date\", \"notes\", \"notification_id\", \"status\", \"tags\"];",
+                  "pm.test('Every alarm has all 20 expected top-level fields', function(){ const miss = []; alarms.forEach(function(a){ FIELDS.forEach(function(f){ if (!(f in a) && miss.indexOf(f) < 0) miss.push(f); }); }); pm.expect(miss.length, 'missing: ' + JSON.stringify(miss)).to.eql(0); });",
+                  "pm.test('No unexpected new top-level field appears (API gained a field)', function(){ const extra = []; alarms.forEach(function(a){ Object.keys(a).forEach(function(k){ if (FIELDS.indexOf(k) < 0 && extra.indexOf(k) < 0) extra.push(k); }); }); pm.expect(extra.length, 'new fields: ' + JSON.stringify(extra)).to.eql(0); });",
+                  "pm.test('content is a non-empty object on every alarm (not null, not an array)', function(){ const bad = alarms.filter(function(a){ return !(a.content && typeof a.content === 'object' && !Array.isArray(a.content) && Object.keys(a.content).length > 0); }).length; pm.expect(bad, 'alarms with empty or wrong content').to.eql(0); });",
+                  "pm.test('alarm_id is a number and history is an array and is_approved is a boolean', function(){ const bad = alarms.filter(function(a){ return typeof a.alarm_id !== 'number' || !Array.isArray(a.history) || typeof a.is_approved !== 'boolean'; }).length; pm.expect(bad).to.eql(0); });",
+                  "pm.test('date looks like YYYY-MM-DD HH:MM:SS on every alarm', function(){ const bad = alarms.filter(function(a){ return !/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(a.date); }).length; pm.expect(bad).to.eql(0); });",
+                  "allIn('alarm_risk_level is one of the known levels [\"LOW\", \"MEDIUM\", \"HIGH\", \"CRITICAL\", \"INFO\"] (a new level turns this red)', 'alarm_risk_level', [\"LOW\", \"MEDIUM\", \"HIGH\", \"CRITICAL\", \"INFO\"]);",
+                  "allIn('status is one of the known alarm statuses [\"DUPLICATE\", \"FALSE_POSITIVE\", \"MITIGATED\", \"NOT_APPLICABLE\", \"OPEN\", \"PENDING_INFO\", \"RESOLVED\"] (a new status turns this red)', 'status', [\"DUPLICATE\", \"FALSE_POSITIVE\", \"MITIGATED\", \"NOT_APPLICABLE\", \"OPEN\", \"PENDING_INFO\", \"RESOLVED\"]);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "f Error contract",
+      "item": [
+        {
+          "name": "f1 status=OPEN,CLOSED (comma list) is a 400 inside HTTP 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "pm.test('Comma-separated status: HTTP status is still 200 (error is hidden in the body)', function(){ pm.expect(code).to.eql(200); });",
+                  "pm.test('Comma-separated status: body says is_success=false', function(){ pm.expect(J && J.is_success).to.eql(false); });",
+                  "pm.test('Comma-separated status: body says response_code=400', function(){ pm.expect(J && J.response_code).to.eql(400); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&status=OPEN,CLOSED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "status",
+                  "value": "OPEN,CLOSED"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "f2 Unknown status value is a 400 inside HTTP 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "pm.test('Unknown status: HTTP status is still 200 (error is hidden in the body)', function(){ pm.expect(code).to.eql(200); });",
+                  "pm.test('Unknown status: body says is_success=false', function(){ pm.expect(J && J.is_success).to.eql(false); });",
+                  "pm.test('Unknown status: body says response_code=400', function(){ pm.expect(J && J.response_code).to.eql(400); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&status=BOGUS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "status",
+                  "value": "BOGUS"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "f3 limit=0 is a 400 inside HTTP 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "pm.test('limit=0: HTTP status is still 200 (error is hidden in the body)', function(){ pm.expect(code).to.eql(200); });",
+                  "pm.test('limit=0: body says is_success=false', function(){ pm.expect(J && J.is_success).to.eql(false); });",
+                  "pm.test('limit=0: body says response_code=400', function(){ pm.expect(J && J.response_code).to.eql(400); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "0"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "f4 severities=LOW,HIGH (comma list) is silently ignored",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "rel('Comma-separated severities is silently ignored: total equals the unfiltered total', total, num('tot_all'));",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&severities=LOW,HIGH",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "severities",
+                  "value": "LOW,HIGH"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "f5 Unknown severity value is silently ignored",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "rel('Unknown severities value is silently ignored: total equals the unfiltered total', total, num('tot_all'));",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&severities=BOGUS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "severities",
+                  "value": "BOGUS"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "f6 Empty status= and severities= mean no filter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "okAnswer();",
+                  "rel('Empty status and severities give the unfiltered total', total, num('tot_all'));",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?start_date={{windowStart}}&end_date={{windowEnd}}&include_total_records=true&limit=100&status=&severities=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "{{windowStart}}"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{windowEnd}}"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "status",
+                  "value": ""
+                },
+                {
+                  "key": "severities",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "f7 Invalid API key is rejected with HTTP 401 or 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "pm.test('Invalid API key gets HTTP 401 or 403 (not 200)', function(){ pm.expect([401, 403]).to.include(code); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "API-Key",
+                "value": "invalid-key-0000000000000000"
+              },
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?limit=1&include_total_records=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "1"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "f8 Missing API key is rejected with HTTP 401 or 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "(function(){",
+                  "const code = pm.response.code;",
+                  "const SETNEXT = (pm.execution&&pm.execution.setNextRequest?pm.execution.setNextRequest:postman.setNextRequest);",
+                  "const rk = 'retry:' + pm.info.requestName;",
+                  "if (code === 429) {",
+                  "  const n = parseInt(pm.collectionVariables.get(rk) || '0');",
+                  "  if (n < 3) { pm.collectionVariables.set(rk, String(n + 1)); pm.collectionVariables.set('backoffMs', String(3000 * (n + 1))); SETNEXT.call(pm.execution || postman, pm.info.requestName); return; }",
+                  "  pm.test.skip('SKIPPED, rate limited (429) after 3 retries', function(){}); return;",
+                  "}",
+                  "pm.collectionVariables.set(rk, '0');",
+                  "if (pm.environment.get('mutate') === '1') { const _t = pm.test; const _s = _t.skip; pm.test = function(n, f){ _t(n, function(){ let threw = false; try { f(); } catch (e) { threw = true; } if (!threw) throw new Error('inverted expectation still true'); }); }; Object.keys(_t).forEach(function(k){ pm.test[k] = _t[k]; }); pm.test.skip = _s; pm.test.index = _t.index; }",
+                  "let J = null; try { J = pm.response.json(); } catch (e) {}",
+                  "const D = J && J.data;",
+                  "const alarms = (D && Array.isArray(D.alarms)) ? D.alarms : [];",
+                  "const total = (D && typeof D.total_records === 'number') ? D.total_records : null;",
+                  "const num = function(k){ return parseInt(pm.collectionVariables.get(k)); };",
+                  "const save = function(k, v){ pm.collectionVariables.set(k, String(v)); };",
+                  "const skip = function(name){ pm.test.skip('SKIPPED, no data: ' + name, function(){}); };",
+                  "const okAnswer = function(){ pm.test('API answers HTTP 200 with is_success=true', function(){ pm.expect(code).to.eql(200); pm.expect(J && J.is_success).to.eql(true); }); };",
+                  "const allIn = function(name, field, set){",
+                  "  if (!alarms.length) { skip(name); return; }",
+                  "  pm.test(name, function(){ const bad = Array.from(new Set(alarms.map(function(a){ return a[field]; }).filter(function(v){ return set.indexOf(v) < 0; })));",
+                  "    pm.expect(bad.length, 'values outside ' + JSON.stringify(set) + ': ' + JSON.stringify(bad)).to.eql(0); });",
+                  "};",
+                  "const rel = function(name, lhs, rhs){",
+                  "  if (isNaN(lhs) || isNaN(rhs) || (lhs === 0 && rhs === 0)) { skip(name); return; }",
+                  "  pm.test(name, function(){ pm.expect(lhs, 'left=' + lhs + ' right=' + rhs).to.eql(rhs); });",
+                  "};",
+                  "pm.test('Missing API key gets HTTP 401 or 403 (not 200)', function(){ pm.expect([401, 403]).to.include(code); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "User-Agent",
+                "value": "SOCRadar-Azure-Sentinel-Incidents-Import (contract tests)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/company/{{companyId}}/incidents/v4?limit=1&include_total_records=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "company",
+                "{{companyId}}",
+                "incidents",
+                "v4"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "1"
+                },
+                {
+                  "key": "include_total_records",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
