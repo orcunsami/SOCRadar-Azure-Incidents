@@ -327,23 +327,99 @@
             }
           },
           {
-            "name": "ImportAllStatuses",
-            "type": "Microsoft.Common.DropDown",
-            "label": "Import all statuses",
-            "toolTip": "Turn on to import all alarm statuses. The default imports OPEN alarms only.",
-            "defaultValue": "No",
+            "name": "statusHeading",
+            "type": "Microsoft.Common.TextBlock",
+            "visible": true,
+            "options": {
+              "text": "Alarm statuses to import (select at least one)"
+            }
+          },
+          {
+            "name": "ImportOpen",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Open",
+            "toolTip": "Alarms that are open. This is the default.",
+            "defaultValue": true
+          },
+          {
+            "name": "ImportOnHold",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "On hold",
+            "toolTip": "Alarms being worked: investigating, pending info, legal review, vendor assessment. In AlertBacked mode they open incidents too.",
+            "defaultValue": false
+          },
+          {
+            "name": "ImportClosed",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Closed",
+            "toolTip": "Alarms that are done: resolved, false positive, duplicate, processed internally, mitigated, not applicable. They go to the SOCRadar_Alarms_CL table only, never to an incident.",
+            "defaultValue": false
+          },
+          {
+            "name": "statusSelectionCheck",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Select at least one alarm status above.",
+            "toolTip": "Select at least one alarm status above.",
+            "visible": "[and(not(steps('incidentSync').ImportOpen) and not(steps('incidentSync').ImportOnHold) and not(steps('incidentSync').ImportClosed))]",
             "constraints": {
               "required": true,
-              "allowedValues": [
-                {
-                  "label": "Yes",
-                  "value": "true"
-                },
-                {
-                  "label": "No",
-                  "value": "false"
-                }
-              ]
+              "regex": "^$",
+              "validationMessage": "Select at least one alarm status above."
+            }
+          },
+          {
+            "name": "severityHeading",
+            "type": "Microsoft.Common.TextBlock",
+            "visible": true,
+            "options": {
+              "text": "Severities to import (select at least one; all selected imports every severity)"
+            }
+          },
+          {
+            "name": "ImportCritical",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Critical",
+            "toolTip": "Import alarms with Critical severity.",
+            "defaultValue": true
+          },
+          {
+            "name": "ImportHigh",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "High",
+            "toolTip": "Import alarms with High severity.",
+            "defaultValue": true
+          },
+          {
+            "name": "ImportMedium",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Medium",
+            "toolTip": "Import alarms with Medium severity.",
+            "defaultValue": true
+          },
+          {
+            "name": "ImportLow",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Low",
+            "toolTip": "Import alarms with Low severity.",
+            "defaultValue": true
+          },
+          {
+            "name": "ImportInfo",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Info",
+            "toolTip": "Import alarms with Info severity.",
+            "defaultValue": true
+          },
+          {
+            "name": "severitySelectionCheck",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Select at least one severity above.",
+            "toolTip": "Select at least one severity above.",
+            "visible": "[and(not(steps('incidentSync').ImportCritical) and not(steps('incidentSync').ImportHigh) and not(steps('incidentSync').ImportMedium) and not(steps('incidentSync').ImportLow) and not(steps('incidentSync').ImportInfo))]",
+            "constraints": {
+              "required": true,
+              "regex": "^$",
+              "validationMessage": "Select at least one severity above."
             }
           },
           {
@@ -547,7 +623,14 @@
       "PollingIntervalMinutes": "[int(steps('schedule').PollingIntervalMinutes)]",
       "InitialLookbackMinutes": "[int(steps('schedule').InitialLookbackMinutes)]",
       "IncidentMode": "[steps('incidentSync').IncidentMode]",
-      "ImportAllStatuses": "[bool(steps('incidentSync').ImportAllStatuses)]",
+      "ImportOpen": "[steps('incidentSync').ImportOpen]",
+      "ImportOnHold": "[steps('incidentSync').ImportOnHold]",
+      "ImportClosed": "[steps('incidentSync').ImportClosed]",
+      "ImportCritical": "[steps('incidentSync').ImportCritical]",
+      "ImportHigh": "[steps('incidentSync').ImportHigh]",
+      "ImportMedium": "[steps('incidentSync').ImportMedium]",
+      "ImportLow": "[steps('incidentSync').ImportLow]",
+      "ImportInfo": "[steps('incidentSync').ImportInfo]",
       "SyncSeverity": "[bool(steps('incidentSync').SyncSeverity)]",
       "SentinelRoleLevel": "[steps('incidentSync').SentinelRoleLevel]",
       "EnableAlarmsTable": "[bool(steps('features').EnableAlarmsTable)]",

@@ -6,7 +6,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # Let ARM evaluate the utcNow-based default at deployment time.
-EXCLUDED = {"_triggerStartTime"}
+EXCLUDED = {"_triggerStartTime", "ImportAllStatuses"}
+# Controls that exist only to hold the wizard on an invalid selection; they feed no parameter.
+HELPERS = {"statusSelectionCheck", "severitySelectionCheck"}
 SCOPE_DEFAULTS = {
     "WorkspaceLocation": ("[resourceGroup().location]", "location()"),
     "WorkspaceResourceGroup": ("[resourceGroup().name]", "resourceGroup().name"),
@@ -40,6 +42,10 @@ def check_parameter(name, parameter, control, reference, output):
     if constraints.get("required") is True and control["type"] != "Microsoft.Common.DropDown":
         assert constraints.get("validationMessage", "").strip(), f"{name}: missing validation message"
 
+    if kind == "bool" and control["type"] == "Microsoft.Common.CheckBox":
+        assert default is parameter.get("defaultValue"), f"{name}: checkbox default differs"
+        assert output == f"[{reference}]", f"{name}: output binding differs"
+        return
     if kind == "bool" or "allowedValues" in parameter:
         assert control["type"] == "Microsoft.Common.DropDown", f"{name}: expected dropdown"
         assert constraints.get("required") is True, f"{name}: selection must be required"
@@ -107,6 +113,10 @@ def check_form(template, form):
             if control["type"] in ("Microsoft.Common.InfoBox", "Microsoft.Common.TextBlock"):
                 continue
             name = control["name"]
+            if name in HELPERS:
+                assert control["constraints"]["required"] is True and control["constraints"]["regex"] == "^$" and control["constraints"]["validationMessage"].strip(), f"{name}: helper must always fail while visible"
+                assert control["visible"].startswith("[and(not("), f"{name}: helper must be visible only when nothing is selected"
+                continue
             assert name not in controls, f"{name}: duplicate input control"
             reference = f"basics('{name}')" if step == "basics" else f"steps('{step}').{name}"
             controls[name] = (control, reference)

@@ -65,8 +65,12 @@
             "type": "string",
             "defaultValue": "GMT Standard Time",
             "allowedValues": [
-                "GMT Standard Time", "UTC", "W. Europe Standard Time", "Turkey Standard Time",
-                "Eastern Standard Time", "Pacific Standard Time"
+                "GMT Standard Time",
+                "UTC",
+                "W. Europe Standard Time",
+                "Turkey Standard Time",
+                "Eastern Standard Time",
+                "Pacific Standard Time"
             ],
             "metadata": {
                 "description": "Windows time zone for the daily Import hour."
@@ -92,7 +96,63 @@
             "type": "bool",
             "defaultValue": false,
             "metadata": {
-                "description": "Import all alarm statuses (OPEN, RESOLVED, MITIGATED, FALSE_POSITIVE). Default: only OPEN"
+                "description": "Legacy switch: true imports every alarm status. The deployment form uses ImportOpen, ImportOnHold and ImportClosed instead; true here still means all three."
+            }
+        },
+        "ImportOpen": {
+            "type": "bool",
+            "defaultValue": true,
+            "metadata": {
+                "description": "Import OPEN alarms."
+            }
+        },
+        "ImportOnHold": {
+            "type": "bool",
+            "defaultValue": false,
+            "metadata": {
+                "description": "Import ON HOLD alarms (INVESTIGATING, PENDING_INFO, LEGAL_REVIEW, VENDOR_ASSESSMENT). In AlertBacked mode their incidents are opened too."
+            }
+        },
+        "ImportClosed": {
+            "type": "bool",
+            "defaultValue": false,
+            "metadata": {
+                "description": "Import CLOSED alarms (RESOLVED, FALSE_POSITIVE, DUPLICATE, PROCESSED_INTERNALLY, MITIGATED, NOT_APPLICABLE) into the SOCRadar_Alarms_CL table only, as already-closed alarms."
+            }
+        },
+        "ImportCritical": {
+            "type": "bool",
+            "defaultValue": true,
+            "metadata": {
+                "description": "Import CRITICAL severity alarms. Clear all five to fail the deployment; leave all five selected to import every severity."
+            }
+        },
+        "ImportHigh": {
+            "type": "bool",
+            "defaultValue": true,
+            "metadata": {
+                "description": "Import HIGH severity alarms. Clear all five to fail the deployment; leave all five selected to import every severity."
+            }
+        },
+        "ImportMedium": {
+            "type": "bool",
+            "defaultValue": true,
+            "metadata": {
+                "description": "Import MEDIUM severity alarms. Clear all five to fail the deployment; leave all five selected to import every severity."
+            }
+        },
+        "ImportLow": {
+            "type": "bool",
+            "defaultValue": true,
+            "metadata": {
+                "description": "Import LOW severity alarms. Clear all five to fail the deployment; leave all five selected to import every severity."
+            }
+        },
+        "ImportInfo": {
+            "type": "bool",
+            "defaultValue": true,
+            "metadata": {
+                "description": "Import INFO severity alarms. Clear all five to fail the deployment; leave all five selected to import every severity."
             }
         },
         "IncidentMode": {
@@ -218,7 +278,16 @@
         "alertBackedDataLeakRuleId": "[guid(variables('workspaceResourceId'), 'socradar-rule-data-leak')]",
         "alertBackedVulnerabilityRuleId": "[guid(variables('workspaceResourceId'), 'socradar-rule-vulnerability')]",
         "alertBackedSamplePhishingAutomationId": "[guid(variables('workspaceResourceId'), 'socradar-sample-automation-phishing')]",
-        "alertBackedSampleDomainAutomationId": "[guid(variables('workspaceResourceId'), 'socradar-sample-automation-suspicious-domain')]"
+        "alertBackedSampleDomainAutomationId": "[guid(variables('workspaceResourceId'), 'socradar-sample-automation-suspicious-domain')]",
+        "importSelectOpen": "[or(parameters('ImportAllStatuses'), parameters('ImportOpen'))]",
+        "importSelectOnHold": "[or(parameters('ImportAllStatuses'), parameters('ImportOnHold'))]",
+        "importSelectClosed": "[or(parameters('ImportAllStatuses'), parameters('ImportClosed'))]",
+        "importEveryStatus": "[and(variables('importSelectOpen'), variables('importSelectOnHold'), variables('importSelectClosed'))]",
+        "importEverySeverity": "[and(parameters('ImportCritical'), parameters('ImportHigh'), parameters('ImportMedium'), parameters('ImportLow'), parameters('ImportInfo'))]",
+        "importStatusQuery": "[if(or(variables('importSelectOpen'), variables('importSelectOnHold'), variables('importSelectClosed')), if(variables('importEveryStatus'), '', concat(if(variables('importSelectOpen'), '&status=OPEN', ''), if(variables('importSelectOnHold'), '&status=ON_HOLD', ''), if(variables('importSelectClosed'), '&status=CLOSED', ''))), string(int('No alarm status selected: set at least one of ImportOpen, ImportOnHold, ImportClosed to true')))]",
+        "importSeverityQuery": "[if(or(parameters('ImportCritical'), parameters('ImportHigh'), parameters('ImportMedium'), parameters('ImportLow'), parameters('ImportInfo')), if(variables('importEverySeverity'), '', concat(if(parameters('ImportCritical'), '&severities=CRITICAL', ''), if(parameters('ImportHigh'), '&severities=HIGH', ''), if(parameters('ImportMedium'), '&severities=MEDIUM', ''), if(parameters('ImportLow'), '&severities=LOW', ''), if(parameters('ImportInfo'), '&severities=INFO', ''))), string(int('No severity selected: set at least one of ImportCritical, ImportHigh, ImportMedium, ImportLow, ImportInfo to true')))]",
+        "importAllowedStatuses": "[concat(if(variables('importSelectOpen'), json('[\"OPEN\"]'), json('[]')), if(variables('importSelectOnHold'), json('[\"INVESTIGATING\",\"PENDING_INFO\",\"LEGAL_REVIEW\",\"VENDOR_ASSESSMENT\"]'), json('[]')), if(variables('importSelectClosed'), json('[\"RESOLVED\",\"FALSE_POSITIVE\",\"DUPLICATE\",\"PROCESSED_INTERNALLY\",\"MITIGATED\",\"NOT_APPLICABLE\"]'), json('[]')))]",
+        "importAllowedSeverities": "[concat(if(parameters('ImportCritical'), json('[\"CRITICAL\"]'), json('[]')), if(parameters('ImportHigh'), json('[\"HIGH\"]'), json('[]')), if(parameters('ImportMedium'), json('[\"MEDIUM\"]'), json('[]')), if(parameters('ImportLow'), json('[\"LOW\"]'), json('[]')), if(parameters('ImportInfo'), json('[\"INFO\"]'), json('[]')))]"
     },
     "resources": [
         {
@@ -1145,6 +1214,26 @@
                             "type": "Bool",
                             "defaultValue": false
                         },
+                        "ImportStatusQuery": {
+                            "type": "String",
+                            "defaultValue": ""
+                        },
+                        "ImportSeverityQuery": {
+                            "type": "String",
+                            "defaultValue": ""
+                        },
+                        "ImportAllowedStatuses": {
+                            "type": "Array",
+                            "defaultValue": []
+                        },
+                        "ImportAllowedSeverities": {
+                            "type": "Array",
+                            "defaultValue": []
+                        },
+                        "ImportOnHold": {
+                            "type": "Bool",
+                            "defaultValue": false
+                        },
                         "EnableAlarmsTable": {
                             "type": "Bool",
                             "defaultValue": false
@@ -1520,16 +1609,10 @@
                                     "type": "Http",
                                     "inputs": {
                                         "method": "GET",
-                                        "uri": "https://platform.socradar.com/api/company/@{parameters('CompanyId')}/incidents/v4",
+                                        "uri": "https://platform.socradar.com/api/company/@{parameters('CompanyId')}/incidents/v4?page=@{variables('page')}&limit=100&start_date=@{outputs('Calculate_Epoch_Start')}&include_total_records=true@{parameters('ImportStatusQuery')}@{parameters('ImportSeverityQuery')}",
                                         "headers": {
                                             "API-Key": "@{parameters('SocradarApiKey')}",
                                             "User-Agent": "SOCRadar-Azure-Sentinel-Incidents-Import (Azure Logic App)"
-                                        },
-                                        "queries": {
-                                            "page": "@{variables('page')}",
-                                            "limit": "100",
-                                            "start_date": "@{outputs('Calculate_Epoch_Start')}",
-                                            "include_total_records": "true"
                                         },
                                         "retryPolicy": {
                                             "type": "exponential",
@@ -1611,6 +1694,58 @@
                                         ]
                                     }
                                 },
+                                "Filter_Unexpected_Alarms": {
+                                    "type": "Query",
+                                    "inputs": {
+                                        "from": "@coalesce(body('Parse_Page_Response')?['data']?['alarms'], json('[]'))",
+                                        "where": "@or(and(not(empty(parameters('ImportSeverityQuery'))), not(contains(parameters('ImportAllowedSeverities'), toUpper(coalesce(item()?['alarm_risk_level'], ''))))), and(not(empty(parameters('ImportStatusQuery'))), not(contains(parameters('ImportAllowedStatuses'), coalesce(item()?['status'], 'OPEN')))))"
+                                    },
+                                    "runAfter": {
+                                        "Set_Total_Pages": [
+                                            "Succeeded"
+                                        ]
+                                    }
+                                },
+                                "Check_Page_Is_Usable": {
+                                    "type": "If",
+                                    "expression": {
+                                        "and": [
+                                            {
+                                                "equals": [
+                                                    "@coalesce(body('Parse_Page_Response')?['is_success'], false)",
+                                                    true
+                                                ]
+                                            },
+                                            {
+                                                "equals": [
+                                                    "@length(body('Filter_Unexpected_Alarms'))",
+                                                    0
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    "actions": {},
+                                    "else": {
+                                        "actions": {
+                                            "Fail_Run": {
+                                                "type": "Terminate",
+                                                "inputs": {
+                                                    "runStatus": "Failed",
+                                                    "runError": {
+                                                        "code": "SocradarPageRejected",
+                                                        "message": "SOCRadar returned is_success=false or an alarm outside the selected statuses/severities; nothing was imported from this page and the checkpoint was not advanced."
+                                                    }
+                                                },
+                                                "runAfter": {}
+                                            }
+                                        }
+                                    },
+                                    "runAfter": {
+                                        "Filter_Unexpected_Alarms": [
+                                            "Succeeded"
+                                        ]
+                                    }
+                                },
                                 "Check_Page_Succeeded": {
                                     "type": "If",
                                     "expression": {
@@ -1665,8 +1800,8 @@
                                                             },
                                                             {
                                                                 "equals": [
-                                                                    "@coalesce(items('For_Each_Alarm')?['status'], 'OPEN')",
-                                                                    "OPEN"
+                                                                    "@contains(parameters('ImportAllowedStatuses'), coalesce(items('For_Each_Alarm')?['status'], 'OPEN'))",
+                                                                    true
                                                                 ]
                                                             }
                                                         ]
@@ -2103,11 +2238,27 @@
                                                             "Check_If_Open_Status": {
                                                                 "type": "If",
                                                                 "expression": {
-                                                                    "and": [
+                                                                    "or": [
                                                                         {
                                                                             "equals": [
                                                                                 "@coalesce(items('For_Each_Alarm')?['status'], 'OPEN')",
                                                                                 "OPEN"
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "and": [
+                                                                                {
+                                                                                    "equals": [
+                                                                                        "@parameters('ImportOnHold')",
+                                                                                        true
+                                                                                    ]
+                                                                                },
+                                                                                {
+                                                                                    "equals": [
+                                                                                        "@contains(createArray('INVESTIGATING','PENDING_INFO','LEGAL_REVIEW','VENDOR_ASSESSMENT'), coalesce(items('For_Each_Alarm')?['status'], 'OPEN'))",
+                                                                                        true
+                                                                                    ]
+                                                                                }
                                                                             ]
                                                                         }
                                                                     ]
@@ -2447,7 +2598,7 @@
                                         }
                                     },
                                     "runAfter": {
-                                        "Set_Total_Pages": [
+                                        "Check_Page_Is_Usable": [
                                             "Succeeded"
                                         ]
                                     }
@@ -2476,8 +2627,8 @@
                                                             },
                                                             {
                                                                 "equals": [
-                                                                    "@coalesce(items('For_Each_Alarm_AlertBacked')?['status'], 'OPEN')",
-                                                                    "OPEN"
+                                                                    "@contains(parameters('ImportAllowedStatuses'), coalesce(items('For_Each_Alarm_AlertBacked')?['status'], 'OPEN'))",
+                                                                    true
                                                                 ]
                                                             }
                                                         ]
@@ -3516,7 +3667,22 @@
                         "value": "[variables('AlarmsStreamName')]"
                     },
                     "ImportAllStatuses": {
-                        "value": "[parameters('ImportAllStatuses')]"
+                        "value": "[variables('importEveryStatus')]"
+                    },
+                    "ImportStatusQuery": {
+                        "value": "[variables('importStatusQuery')]"
+                    },
+                    "ImportSeverityQuery": {
+                        "value": "[variables('importSeverityQuery')]"
+                    },
+                    "ImportAllowedStatuses": {
+                        "value": "[variables('importAllowedStatuses')]"
+                    },
+                    "ImportAllowedSeverities": {
+                        "value": "[variables('importAllowedSeverities')]"
+                    },
+                    "ImportOnHold": {
+                        "value": "[parameters('ImportOnHold')]"
                     },
                     "SubscriptionId": {
                         "value": "[subscription().subscriptionId]"

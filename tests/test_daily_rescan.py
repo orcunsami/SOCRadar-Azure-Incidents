@@ -163,7 +163,7 @@ def stamp(dt):
 
 EXPECTED_GATE = {"and": [
     {"or": [{"equals": ["@parameters('ImportAllStatuses')", True]},
-            {"equals": ["@coalesce(items('For_Each_Alarm')?['status'], 'OPEN')", "OPEN"]}]},
+            {"equals": ["@contains(parameters('ImportAllowedStatuses'), coalesce(items('For_Each_Alarm')?['status'], 'OPEN'))", True]}]},
     {"equals": ["@parameters('IncidentMode')", "Direct"]},
     {"equals": ["@variables('incidents_truncated')", False]},
 ]}
