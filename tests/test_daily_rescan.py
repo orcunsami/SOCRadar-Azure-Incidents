@@ -161,9 +161,12 @@ def stamp(dt):
     return dt.strftime("%Y-%m-%dT%H:%M:%S.") + "0000000Z"
 
 
+KNOWN_STATUSES = ("createArray('OPEN', 'INVESTIGATING', 'PENDING_INFO', 'LEGAL_REVIEW', 'VENDOR_ASSESSMENT', "
+                  "'RESOLVED', 'FALSE_POSITIVE', 'DUPLICATE', 'PROCESSED_INTERNALLY', 'MITIGATED', 'NOT_APPLICABLE')")
 EXPECTED_GATE = {"and": [
     {"or": [{"equals": ["@parameters('ImportAllStatuses')", True]},
-            {"equals": ["@contains(parameters('ImportAllowedStatuses'), coalesce(items('For_Each_Alarm')?['status'], 'OPEN'))", True]}]},
+            {"equals": ["@contains(parameters('ImportAllowedStatuses'), toUpper(coalesce(items('For_Each_Alarm')?['status'], 'OPEN')))", True]},
+            {"equals": [f"@contains({KNOWN_STATUSES}, toUpper(coalesce(items('For_Each_Alarm')?['status'], '')))", False]}]},
     {"equals": ["@parameters('IncidentMode')", "Direct"]},
     {"equals": ["@variables('incidents_truncated')", False]},
 ]}

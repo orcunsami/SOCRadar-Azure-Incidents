@@ -360,7 +360,7 @@
             "type": "Microsoft.Common.TextBox",
             "label": "Select at least one alarm status above.",
             "toolTip": "Select at least one alarm status above.",
-            "visible": "[and(not(steps('incidentSync').ImportOpen) and not(steps('incidentSync').ImportOnHold) and not(steps('incidentSync').ImportClosed))]",
+            "visible": "[and(not(steps('incidentSync').ImportOpen), not(steps('incidentSync').ImportOnHold), not(steps('incidentSync').ImportClosed))]",
             "constraints": {
               "required": true,
               "regex": "^$",
@@ -415,7 +415,7 @@
             "type": "Microsoft.Common.TextBox",
             "label": "Select at least one severity above.",
             "toolTip": "Select at least one severity above.",
-            "visible": "[and(not(steps('incidentSync').ImportCritical) and not(steps('incidentSync').ImportHigh) and not(steps('incidentSync').ImportMedium) and not(steps('incidentSync').ImportLow) and not(steps('incidentSync').ImportInfo))]",
+            "visible": "[and(not(steps('incidentSync').ImportCritical), not(steps('incidentSync').ImportHigh), not(steps('incidentSync').ImportMedium), not(steps('incidentSync').ImportLow), not(steps('incidentSync').ImportInfo))]",
             "constraints": {
               "required": true,
               "regex": "^$",

@@ -1698,7 +1698,7 @@
                                     "type": "Query",
                                     "inputs": {
                                         "from": "@coalesce(body('Parse_Page_Response')?['data']?['alarms'], json('[]'))",
-                                        "where": "@or(and(not(empty(parameters('ImportSeverityQuery'))), not(contains(parameters('ImportAllowedSeverities'), toUpper(coalesce(item()?['alarm_risk_level'], ''))))), and(not(empty(parameters('ImportStatusQuery'))), not(contains(parameters('ImportAllowedStatuses'), coalesce(item()?['status'], 'OPEN')))))"
+                                        "where": "@or(and(not(empty(parameters('ImportSeverityQuery'))), contains(createArray('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'), toUpper(coalesce(item()?['alarm_risk_level'], ''))), not(contains(parameters('ImportAllowedSeverities'), toUpper(coalesce(item()?['alarm_risk_level'], ''))))), and(not(empty(parameters('ImportStatusQuery'))), contains(createArray('OPEN', 'INVESTIGATING', 'PENDING_INFO', 'LEGAL_REVIEW', 'VENDOR_ASSESSMENT', 'RESOLVED', 'FALSE_POSITIVE', 'DUPLICATE', 'PROCESSED_INTERNALLY', 'MITIGATED', 'NOT_APPLICABLE'), toUpper(coalesce(item()?['status'], ''))), not(contains(parameters('ImportAllowedStatuses'), toUpper(coalesce(item()?['status'], ''))))))"
                                     },
                                     "runAfter": {
                                         "Set_Total_Pages": [
@@ -1745,7 +1745,7 @@
                                 },
                                 "For_Each_Alarm": {
                                     "type": "Foreach",
-                                    "foreach": "@if(equals(length(body('Filter_Unexpected_Alarms')), 0), coalesce(body('Parse_Page_Response')?['data']?['alarms'], json('[]')), json('[]'))",
+                                    "foreach": "@body('Filter_Allowed_Alarms')",
                                     "runtimeConfiguration": {
                                         "concurrency": {
                                             "repetitions": 5
@@ -1766,8 +1766,14 @@
                                                             },
                                                             {
                                                                 "equals": [
-                                                                    "@contains(parameters('ImportAllowedStatuses'), coalesce(items('For_Each_Alarm')?['status'], 'OPEN'))",
+                                                                    "@contains(parameters('ImportAllowedStatuses'), toUpper(coalesce(items('For_Each_Alarm')?['status'], 'OPEN')))",
                                                                     true
+                                                                ]
+                                                            },
+                                                            {
+                                                                "equals": [
+                                                                    "@contains(createArray('OPEN', 'INVESTIGATING', 'PENDING_INFO', 'LEGAL_REVIEW', 'VENDOR_ASSESSMENT', 'RESOLVED', 'FALSE_POSITIVE', 'DUPLICATE', 'PROCESSED_INTERNALLY', 'MITIGATED', 'NOT_APPLICABLE'), toUpper(coalesce(items('For_Each_Alarm')?['status'], '')))",
+                                                                    false
                                                                 ]
                                                             }
                                                         ]
@@ -2455,7 +2461,7 @@
                                                                                     "AlarmType": "@{coalesce(items('For_Each_Alarm')?['alarm_type_details']?['alarm_main_type'], 'N/A')}",
                                                                                     "Status": "@{items('For_Each_Alarm')?['status']}",
                                                                                     "Severity": "@{items('For_Each_Alarm')?['alarm_risk_level']}",
-                                                                                    "Message": "Alarm imported to Microsoft Sentinel",
+                                                                                    "Message": "@{concat('Alarm imported to Microsoft Sentinel', if(or(not(contains(createArray('OPEN', 'INVESTIGATING', 'PENDING_INFO', 'LEGAL_REVIEW', 'VENDOR_ASSESSMENT', 'RESOLVED', 'FALSE_POSITIVE', 'DUPLICATE', 'PROCESSED_INTERNALLY', 'MITIGATED', 'NOT_APPLICABLE'), toUpper(coalesce(items('For_Each_Alarm')?['status'], '')))), not(contains(createArray('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'), toUpper(coalesce(items('For_Each_Alarm')?['alarm_risk_level'], ''))))), ' (status or severity not recognised, alarm kept)', ''))}",
                                                                                     "FullAlarmJson": "@items('For_Each_Alarm')"
                                                                                 }
                                                                             ]
@@ -2564,14 +2570,14 @@
                                         }
                                     },
                                     "runAfter": {
-                                        "Filter_Unexpected_Alarms": [
+                                        "Filter_Allowed_Alarms": [
                                             "Succeeded"
                                         ]
                                     }
                                 },
                                 "For_Each_Alarm_AlertBacked": {
                                     "type": "Foreach",
-                                    "foreach": "@if(equals(length(body('Filter_Unexpected_Alarms')), 0), coalesce(body('Parse_Page_Response')?['data']?['alarms'], json('[]')), json('[]'))",
+                                    "foreach": "@body('Filter_Allowed_Alarms')",
                                     "actions": {
                                         "Check_AlertBacked_Should_Import": {
                                             "type": "If",
@@ -2593,8 +2599,14 @@
                                                             },
                                                             {
                                                                 "equals": [
-                                                                    "@contains(parameters('ImportAllowedStatuses'), coalesce(items('For_Each_Alarm_AlertBacked')?['status'], 'OPEN'))",
+                                                                    "@contains(parameters('ImportAllowedStatuses'), toUpper(coalesce(items('For_Each_Alarm_AlertBacked')?['status'], 'OPEN')))",
                                                                     true
+                                                                ]
+                                                            },
+                                                            {
+                                                                "equals": [
+                                                                    "@contains(createArray('OPEN', 'INVESTIGATING', 'PENDING_INFO', 'LEGAL_REVIEW', 'VENDOR_ASSESSMENT', 'RESOLVED', 'FALSE_POSITIVE', 'DUPLICATE', 'PROCESSED_INTERNALLY', 'MITIGATED', 'NOT_APPLICABLE'), toUpper(coalesce(items('For_Each_Alarm_AlertBacked')?['status'], '')))",
+                                                                    false
                                                                 ]
                                                             }
                                                         ]
@@ -2870,7 +2882,7 @@
                                                                                         "AlarmType": "@{coalesce(items('For_Each_Alarm_AlertBacked')?['alarm_type_details']?['alarm_main_type'], 'N/A')}",
                                                                                         "Status": "@{items('For_Each_Alarm_AlertBacked')?['status']}",
                                                                                         "Severity": "@{items('For_Each_Alarm_AlertBacked')?['alarm_risk_level']}",
-                                                                                        "Message": "Alarm written to the alarms table for the alert-backed analytics rule",
+                                                                                        "Message": "@{concat('Alarm written to the alarms table for the alert-backed analytics rule', if(or(not(contains(createArray('OPEN', 'INVESTIGATING', 'PENDING_INFO', 'LEGAL_REVIEW', 'VENDOR_ASSESSMENT', 'RESOLVED', 'FALSE_POSITIVE', 'DUPLICATE', 'PROCESSED_INTERNALLY', 'MITIGATED', 'NOT_APPLICABLE'), toUpper(coalesce(items('For_Each_Alarm_AlertBacked')?['status'], '')))), not(contains(createArray('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'), toUpper(coalesce(items('For_Each_Alarm_AlertBacked')?['alarm_risk_level'], ''))))), ' (status or severity not recognised, alarm kept)', ''))}",
                                                                                         "FullAlarmJson": "@items('For_Each_Alarm_AlertBacked')"
                                                                                     }
                                                                                 ]
@@ -2946,6 +2958,18 @@
                                             "Failed",
                                             "Skipped",
                                             "TimedOut"
+                                        ]
+                                    }
+                                },
+                                "Filter_Allowed_Alarms": {
+                                    "type": "Query",
+                                    "inputs": {
+                                        "from": "@coalesce(body('Parse_Page_Response')?['data']?['alarms'], json('[]'))",
+                                        "where": "@not(or(and(not(empty(parameters('ImportSeverityQuery'))), contains(createArray('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'), toUpper(coalesce(item()?['alarm_risk_level'], ''))), not(contains(parameters('ImportAllowedSeverities'), toUpper(coalesce(item()?['alarm_risk_level'], ''))))), and(not(empty(parameters('ImportStatusQuery'))), contains(createArray('OPEN', 'INVESTIGATING', 'PENDING_INFO', 'LEGAL_REVIEW', 'VENDOR_ASSESSMENT', 'RESOLVED', 'FALSE_POSITIVE', 'DUPLICATE', 'PROCESSED_INTERNALLY', 'MITIGATED', 'NOT_APPLICABLE'), toUpper(coalesce(item()?['status'], ''))), not(contains(parameters('ImportAllowedStatuses'), toUpper(coalesce(item()?['status'], '')))))))"
+                                    },
+                                    "runAfter": {
+                                        "Filter_Unexpected_Alarms": [
+                                            "Succeeded"
                                         ]
                                     }
                                 }

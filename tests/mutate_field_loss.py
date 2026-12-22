@@ -40,6 +40,7 @@ def drop_column(name):
 MUTATIONS = {
     "e-mail in the Title blanks the Title": kql_edit(" | extend AlarmPayload = pack(", " | extend Title = iff(tostring(AlarmPayload['alarm_text']) matches regex '@', '', Title) | extend AlarmPayload = pack("),
     "free text is searched": kql_edit("| project-away _c", "| where AlarmText !contains 'password' | project-away _c"),
+    "alarm_text inside AlarmPayload cut to 1000 characters": kql_edit("'alarm_text', AlarmPayload['alarm_text']", "'alarm_text', substring(tostring(AlarmPayload['alarm_text']), 0, 1000)"),
     "AlarmText cut to 1000 characters": kql_edit("| project-away _c", "| extend AlarmText = substring(AlarmText, 0, 1000) | project-away _c"),
     "new top-level fields dropped (allow-list)": kql_edit("parse_json('[\"content\",\"alarm_id\"", "parse_json('[\"content\",\"history\",\"alarm_id\""),
     "related entities no longer reach AlarmDetails": kql_edit("\"tags\"]')", "\"tags\",\"alarm_related_entities\"]')"),

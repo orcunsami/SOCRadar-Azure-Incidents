@@ -94,6 +94,9 @@ for label, rel in FILES.items():
           f"{label}: the transform must not touch AlarmText, Title or the IoC columns")
     check("matches regex" not in kql and not re.search(r"extract_all\([^)]*(?:AlarmText|Title)", kql),
           f"{label}: the transform must not search free text")
+    pairs = re.findall(r"'alarm_text', (AlarmPayload\['alarm_text'\]|[^,]+\)?),", kql)
+    check(pairs and all(p == "AlarmPayload['alarm_text']" for p in pairs) and "alarm_text" not in re.sub(r"'alarm_text', AlarmPayload\['alarm_text'\]|\"alarm_text\"", "", kql),
+          f"{label}: AlarmPayload keeps alarm_text whole, it is copied without any function around it")
     check(" where " not in kql, f"{label}: the transform must not drop rows")
     check("extend ContentRemovedKeys = array_concat(" in kql and kql.count("pack_array(tostring(_n[") == 16,
           f"{label}: ContentRemovedKeys must test 16 candidate positions")

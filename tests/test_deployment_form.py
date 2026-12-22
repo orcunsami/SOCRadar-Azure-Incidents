@@ -15,6 +15,25 @@ SCOPE_DEFAULTS = {
 }
 
 
+def check_helper_visibility(name, expression, step, elements):
+    """The blocker is visible exactly when none of its checkboxes is selected, in valid createUiDefinition syntax."""
+    assert re.fullmatch(r"\[and\((not\(steps\('\w+'\)\.\w+\)(, )?)+\)\]", expression), f"{name}: visible must be [and(not(A), not(B), ...)] with comma-separated arguments: {expression}"
+    stripped = re.sub(r"'[^']*'", "", expression)
+    assert not re.search(r"\b(and|or)\b(?!\()", stripped), f"{name}: bare and/or operator, createUiDefinition has only and(...)/or(...) functions"
+    refs = re.findall(r"steps\('(\w+)'\)\.(\w+)", expression)
+    boxes = {c["name"] for c in elements if c["type"] == "Microsoft.Common.CheckBox"}
+    group = {r[1] for r in refs}
+    expected_group = {"statusSelectionCheck": {"ImportOpen", "ImportOnHold", "ImportClosed"},
+                      "severitySelectionCheck": {"ImportCritical", "ImportHigh", "ImportMedium", "ImportLow", "ImportInfo"}}[name]
+    assert {r[0] for r in refs} == {step} and group <= boxes and group == expected_group, f"{name}: must watch exactly {sorted(expected_group)}, found {sorted(group)}"
+    for state in range(2 ** len(group)):
+        values = {n: bool(state >> i & 1) for i, n in enumerate(sorted(group))}
+        visible = all(not v for v in values.values())
+        evaluated = eval(re.sub(r"steps\('\w+'\)\.(\w+)", lambda m: f"values['{m.group(1)}']", expression[1:-1]).replace("and(", "_and(").replace("not(", "_not("),
+                         {"_and": lambda *a: all(a), "_not": lambda v: not v, "values": values})
+        assert evaluated == visible, f"{name}: visibility wrong for {values}"
+
+
 def check_integer_bounds(name, parameter, constraints):
     minimum = parameter["minValue"]
     maximum = parameter["maxValue"]
@@ -115,7 +134,7 @@ def check_form(template, form):
             name = control["name"]
             if name in HELPERS:
                 assert control["constraints"]["required"] is True and control["constraints"]["regex"] == "^$" and control["constraints"]["validationMessage"].strip(), f"{name}: helper must always fail while visible"
-                assert control["visible"].startswith("[and(not("), f"{name}: helper must be visible only when nothing is selected"
+                check_helper_visibility(name, control["visible"], step, elements)
                 continue
             assert name not in controls, f"{name}: duplicate input control"
             reference = f"basics('{name}')" if step == "basics" else f"steps('{step}').{name}"
