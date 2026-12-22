@@ -117,7 +117,7 @@
             "type": "bool",
             "defaultValue": false,
             "metadata": {
-                "description": "Import CLOSED alarms (RESOLVED, FALSE_POSITIVE, DUPLICATE, PROCESSED_INTERNALLY, MITIGATED, NOT_APPLICABLE) into the SOCRadar_Alarms_CL table only, as already-closed alarms."
+                "description": "Import CLOSED alarms (RESOLVED, FALSE_POSITIVE, DUPLICATE, PROCESSED_INTERNALLY, MITIGATED, NOT_APPLICABLE) into SOCRadar_Alarms_CL only in AlertBacked mode. In Direct mode, they create already-closed incidents."
             }
         },
         "ImportCritical": {

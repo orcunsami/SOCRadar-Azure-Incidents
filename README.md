@@ -203,7 +203,7 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 For example, select `12` to run Import from 12:00 to 12:55 in the selected time zone.
 Import only takes OPEN alarms by default. Select at least one status and one severity, otherwise the deployment stops with a message naming the switches.
 The selection is sent as repeated parameters (`status=OPEN&status=ON_HOLD`). If SOCRadar returns a known status or severity you did not select, that alarm is skipped, the rest of the page is imported, and the run ends Failed without moving the checkpoint. An unknown or empty status or severity is never dropped: the alarm is imported and its audit message says it was not recognised. `is_success=false` also fails the run.
-If you installed earlier with `ImportAllStatuses=true`, tick On hold and Closed when you redeploy from the form; otherwise only Open alarms arrive.
+If you installed earlier with `ImportAllStatuses=true`, select Open, On hold and Closed when you redeploy from the form; otherwise only Open alarms arrive. When using the legacy CLI switch, set `ImportOnHold=true` as well to open active incidents for On hold alarms.
 An alarm that was outside the filter and later enters the selection (for example, it moves to On hold) arrives only through the daily five-day rescan.
 If the daily window always ends before 09:00 UTC, the five-day rescan does not run.
 `Keep` preserves once-a-day schedules (Day/1 with one hour, or every 24 hours), including the start time and time zone. Minute slots
@@ -215,6 +215,9 @@ With `Keep`, the identity deploying the template needs `Microsoft.Logic/workflow
 in the Import resource group.
 
 ## Existing installations
+
+Every deployment enables both Import and Sync Logic Apps, even if you disabled them previously.
+Review their state after upgrading.
 
 **`IncidentMode` now defaults to `AlertBacked`.** Redeploying an install that ran `Direct` without
 setting the parameter switches it: the first import reads the window once more and every alarm in
@@ -312,7 +315,9 @@ The next scheduled run uses the new key. To not wait, open the Logic App **Overv
 **Run trigger**. Open the run
 under **Run history**: a run that was already in progress finishes with the old key. HTTP 401
 means the key does not belong to this company, 402 means no credit, an inactive key or an invalid
-key. The key is not written to the run history: every action that sends it has its inputs hidden.
+key. Every action that sends the key has its inputs hidden in run history. Alarm data remains
+visible; restrict access to the Logic Apps and workspace to authorized users. The content
+filtering described below applies to table ingestion.
 Nothing runs while a Logic App is **Disabled**.
 
 If you installed the IoC Enrichment playbook, it has its own `SocradarApiKey` (and an optional
@@ -362,14 +367,14 @@ is kept as it was.
 - Role assignments giving each Logic App identity least privilege: Log Analytics Reader,
   Monitoring Metrics Publisher on each DCR, Storage Table Data Contributor on the checkpoint
   account, and the Microsoft Sentinel role from `SentinelRoleLevel`
-  (the import identity is raised to Contributor only while `EnableIoCEnrichment=true`)
+  (the template assigns Contributor to Import when `EnableIoCEnrichment=true`)
 
 One deployment installs all of the above. The templates under `Playbooks/` exist for
 environments that deploy the pieces separately -- see [below](#deploying-playbooks-separately-not-recommended).
 
 ## What the alarm table keeps
 
-`SOCRadar_Alarms_CL` keeps the alarm in four dynamic columns:
+`SOCRadar_Alarms_CL` keeps the alarm in four dynamic columns and a truncation flag:
 
 | Column | Holds |
 |---|---|
@@ -377,6 +382,7 @@ environments that deploy the pieces separately -- see [below](#deploying-playboo
 | `Content` | The alarm `content` object, without the keys named below |
 | `AlarmDetails` | Every other alarm field: history, notes, response, assignees, extra, the untruncated related entities and assets, and any field SOCRadar adds later |
 | `ContentRemovedKeys` | The names of the top-level `content` keys that were removed (at most 16 per alarm) |
+| `ContentTruncated` | Whether Content, AlarmDetails or AlarmPayload exceeds the 64 KB field limit |
 
 Only keys named `password`, `credential_details`, `source_full_content`, `matched_fragment`,
 `secret_match_text` and `email` leave `Content`, in any letter case (`Password`, `EMAIL`). Title,
@@ -689,18 +695,18 @@ so switch them off in the portal.
 
 ## Importing closed alarms
 
-With the default selection (`ImportOpen` only) only OPEN alarms are imported, as active incidents
-through the Microsoft Sentinel connector.
-
-With `ImportClosed`, `ImportOnHold` or the legacy `ImportAllStatuses=true`, those statuses are imported too (Direct mode), as an incident that is created
-already closed with the classification mapped from the alarm status:
+By default only Open alarms are selected. Selecting On hold also imports active alarms in
+INVESTIGATING, PENDING_INFO, LEGAL_REVIEW or VENDOR_ASSESSMENT. In both incident modes they
+can create active incidents. Selecting Closed imports completed alarms into the alarms table
+in AlertBacked mode. In Direct mode, each selected closed alarm creates an already-closed
+incident with the classification mapped from its status:
 
 | SOCRadar status | Microsoft Sentinel classification | Classification reason |
 |---|---|---|
 | `FALSE_POSITIVE` | `FalsePositive` | `InaccurateData` |
 | `MITIGATED` | `BenignPositive` | `SuspiciousButExpected` |
 | `RESOLVED` | `TruePositive` | `SuspiciousActivity` |
-| anything else (e.g. `INVESTIGATING`) | `Undetermined` | none |
+| other closed statuses | `Undetermined` | none |
 
 These incidents are labelled `Synced` at creation so Sync leaves them alone. Without that label
 Sync would treat them as analyst closures and write a status back for a closure SOCRadar itself
@@ -708,7 +714,7 @@ reported -- and an alarm that landed on `Undetermined` would come back as `RESOL
 
 ## Severity write-back
 
-Closing an incident always writes the mapped status back to SOCRadar. The **severity** is a
+Sync writes the mapped status back to SOCRadar for eligible closed, unsynced incidents. The **severity** is a
 separate write, governed by `SyncSeverity` (default `true`, set `false` to never write it).
 
 The two scales do not line up: Microsoft Sentinel's highest severity is High, SOCRadar's is
@@ -726,13 +732,10 @@ With `SyncSeverity=true` the write can only ever raise a severity:
 | LOW | Medium / High | yes |
 | INFO | Low / Medium / High | yes |
 | any | Informational | no -- never written back |
-| unrecognised severity label | anything | no -- the incident is left alone |
+| unrecognised severity label | anything | no -- severity is skipped |
 
-Five levels are recognised: CRITICAL, HIGH, MEDIUM, LOW and INFO. INFO matters more than its
-name suggests -- it was 20 of the 35 alarms in the last seven days of the test feed, so an INFO
-alarm has to be raisable or the feature does nothing for most of the queue. Any level outside
-those five still lands on the incident as a label but carries no rank, so the write-back skips
-that incident rather than guessing.
+Five levels are recognised: CRITICAL, HIGH, MEDIUM, LOW and INFO. Levels outside those five
+carry no rank, so severity write-back is skipped.
 
 Note that on the way in, an INFO alarm becomes a **Low** incident: the import maps CRITICAL and
 HIGH to High, MEDIUM to Medium, and everything else to Low. Microsoft Sentinel's Informational
@@ -757,11 +760,14 @@ entity mappings, and relates that bookmark to the incident.
 - Up to 100 deduplicated indicators per incident; hashes are not extracted; `socradar.com` and
   filename-like values are excluded.
 - Bookmark write needs **Microsoft Sentinel Contributor**, which Responder does not include --
-  the import playbook's identity is raised to Contributor only while this is `true`.
+  the template assigns Contributor to the import identity when this is `true`.
 - Entities can take a few minutes to appear after the incident is created.
 - Enrichment failures never block the import -- the incident and audit log are unaffected.
 
-Set `EnableIoCEnrichment=false` to keep the import identity on `SentinelRoleLevel` (Responder).
+Set `EnableIoCEnrichment=false` to assign the import identity the selected `SentinelRoleLevel`
+(Responder by default). After an in-place change from Contributor to Responder, review the
+identity's existing workspace role assignments and remove the previous Contributor assignment
+if it is no longer needed. Incremental deployment retains existing role assignments.
 
 ## Role Selection
 

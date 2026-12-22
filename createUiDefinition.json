@@ -352,7 +352,7 @@
             "name": "ImportClosed",
             "type": "Microsoft.Common.CheckBox",
             "label": "Closed",
-            "toolTip": "Alarms that are done: resolved, false positive, duplicate, processed internally, mitigated, not applicable. They go to the SOCRadar_Alarms_CL table only, never to an incident.",
+            "toolTip": "Alarms that are done: resolved, false positive, duplicate, processed internally, mitigated, not applicable. In AlertBacked mode, they go to SOCRadar_Alarms_CL without creating incidents. In Direct mode, they create already-closed incidents.",
             "defaultValue": false
           },
           {
