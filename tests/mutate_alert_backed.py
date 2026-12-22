@@ -13,6 +13,9 @@ import os
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from arm_query import render  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.join(REPO, "azuredeploy.json")
 IMPORT = os.path.join(REPO, "Playbooks", "SOCRadar-Alarm-Import", "azuredeploy.json")
@@ -629,6 +632,8 @@ def main():
                 changed = False
                 for p in paths:
                     template = json.loads(originals[p])
+                    for r in (all_rules(template) if any(x.get("name") == "deploy-alert-backed-rule" for x in template["resources"]) else []):  # mutations edit the query text; render the ImportOnHold=false form first
+                        r["properties"]["query"] = render(r["properties"]["query"], False)
                     before = json.dumps(template, sort_keys=True)
                     mutate(template)
                     changed = changed or json.dumps(template, sort_keys=True) != before

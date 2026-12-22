@@ -22,6 +22,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from arm_query import render  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.join(REPO, "azuredeploy.json")
 IMPORT = os.path.join(REPO, "Playbooks", "SOCRadar-Alarm-Import", "azuredeploy.json")
@@ -361,6 +364,8 @@ check(48 // (10 // 5 + 1) == 16, "cap at the default 5-minute polling should be 
 if root_nested:
     inner = root_nested["properties"]["template"]["resources"]
     rules = [r for r in inner if r["type"].endswith("/alertRules")]
+    for r in rules:  # the status line is an expression on ImportOnHold; these checks run the default (false)
+        r["properties"]["query"] = render(r["properties"]["query"], False)
     autos = [r for r in inner if r["type"].endswith("/automationRules")]
     samples = [a for a in autos if "Sample" in a["name"]]
     autos = [a for a in autos if "Sample" not in a["name"]]
@@ -1037,8 +1042,8 @@ for path, template in ((ROOT, root), (SYNC, sync_pb)):
     check(rank is not None and rank["runAfter"] == {"Resolve_SOCRadar_Severity": ["Succeeded"]},
           f"{label}: Rank_SOCRadar_Severity must follow Resolve_SOCRadar_Severity")
     # One marker, two writers (rule query and Sync reader): they must agree (EXP-AZURE-0178).
-    rule_query = next(r for r in nested_rule(root)["properties"]["template"]["resources"]
-                      if r["type"].endswith("/alertRules"))["properties"]["query"]
+    rule_query = render(next(r for r in nested_rule(root)["properties"]["template"]["resources"]
+                             if r["type"].endswith("/alertRules"))["properties"]["query"], False)
     check(SEVERITY_MARK in rule_query and from_desc is not None and SEVERITY_MARK in from_desc["inputs"],
           f"{label}: the severity marker text must be identical in the rule query and in Sync")
 
