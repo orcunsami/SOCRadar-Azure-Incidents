@@ -15,7 +15,7 @@ Order: get your SOCRadar API key and Company ID (1), deploy (2), check the deplo
 | **Company ID** | Azure deployment form | SOCRadar platform, the number after `/company/` in the API reference examples | 1.2 |
 
 On the resource group, you need either Owner or both Contributor and User Access Administrator. The deployment creates resources and role assignments.
-The deployment takes about 1-2 minutes. With default minute polling and open alarms available, the first alarms can appear about 3 to 6 minutes later, and the first incidents in Microsoft Sentinel about 20 to 30 minutes after that.
+The deployment takes about 1-2 minutes. In a measured new workspace with default minute polling and open alarms available, the first alarm rows were ingested and visible about 9 to 11 minutes after selecting Create, and the first Microsoft Sentinel incidents and their alerts were visible about 32 to 37 minutes after Create.
 
 ## 1.0 SOCRadar platform: API Management
 
@@ -138,7 +138,7 @@ Open the workspace **Logs**. Switch to **KQL mode** if the editor shows *Simple 
     SOCRadar_Alarms_CL | project TimeGenerated, AlarmId, AlarmMainType, AlarmSubType, Severity, Status
     ```
 26. **Run**.
-27. One row per imported alarm. The first rows can take a few minutes after the Import run: a new table is slow to show its first data.
+27. One row per imported alarm. In the measured new workspace, the first rows were ingested and visible about 9 to 11 minutes after Create.
 
 ![Logs](images/5-1-logs.jpg)
 
