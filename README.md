@@ -202,7 +202,8 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 
 For example, select `12` to run Import from 12:00 to 12:55 in the selected time zone.
 Import only takes OPEN alarms by default. Select at least one status and one severity, otherwise the deployment stops with a message naming the switches.
-The selection is sent as repeated parameters (`status=OPEN&status=ON_HOLD`). If SOCRadar returns a known status or severity you did not select, that alarm is skipped, the rest of the page is imported, and the run ends Failed without moving the checkpoint. An unknown or empty status or severity is never dropped: the alarm is imported and its audit message says it was not recognised. `is_success=false` also fails the run.
+The selection is sent as repeated parameters (`status=OPEN&status=ON_HOLD`). If SOCRadar returns a known status or severity you did not select, that alarm is skipped, the rest of the page is imported, and the run ends Failed without moving the checkpoint. An unknown or empty severity is kept and marked as unrecognised in the audit message. `is_success=false` also fails the run.
+If SOCRadar returns an unknown status or an empty status string, AlertBacked stores the alarm without opening an incident, while Direct creates a Closed incident classified as Undetermined. A missing or null status is treated as OPEN in both modes.
 If you installed earlier with `ImportAllStatuses=true`, select Open, On hold and Closed when you redeploy from the form; otherwise only Open alarms arrive. When using the legacy CLI switch, set `ImportOnHold=true` as well to open active incidents for On hold alarms.
 An alarm that was outside the filter and later enters the selection (for example, it moves to On hold) arrives only through the daily five-day rescan.
 If the daily window always ends before 09:00 UTC, the five-day rescan does not run.

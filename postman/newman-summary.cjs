@@ -5,7 +5,7 @@ const [, , executable, collection, environment, report] = process.argv;
 const newman = require(path.resolve(path.dirname(fs.realpathSync(executable)), '..'));
 
 // Keep the request bodies and credentials out of the exported report.
-// Newman’s full JSON reporter can exceed the V8 string-size limit on large pages.
+// Newman's full JSON reporter can exceed the V8 string-size limit on large pages.
 newman.run({
   collection: JSON.parse(fs.readFileSync(collection, 'utf8')),
   environment: JSON.parse(fs.readFileSync(environment, 'utf8')),

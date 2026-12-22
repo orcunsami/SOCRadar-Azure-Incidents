@@ -10,9 +10,9 @@ Order: get your SOCRadar API key and Company ID (1), deploy (2), check the deplo
 
 | Value | Goes to | Where you find it | Section |
 |-------|---------|-------------------|---------|
-| `WorkspaceName` | Azure deployment form | Your Microsoft Sentinel workspace, or a new name | 2.1 |
-| `SocradarApiKey` | Azure deployment form | SOCRadar platform > API Management, a **Company** key | 1.0, 1.1 |
-| `CompanyId` | Azure deployment form | SOCRadar platform, the number after `/company/` in the API reference examples | 1.2 |
+| **Workspace name** | Azure deployment form | Your Microsoft Sentinel workspace, or a new name | 2.1 |
+| **SOCRadar API key** | Azure deployment form | SOCRadar platform > API Management, a **Company** key | 1.0, 1.1 |
+| **Company ID** | Azure deployment form | SOCRadar platform, the number after `/company/` in the API reference examples | 1.2 |
 
 On the resource group, you need either Owner or both Contributor and User Access Administrator. The deployment creates resources and role assignments.
 The deployment takes about 1-2 minutes. With default minute polling and open alarms available, the first alarms can appear about 3 to 6 minutes later, and the first incidents in Microsoft Sentinel about 20 to 30 minutes after that.
@@ -26,7 +26,7 @@ The deployment takes about 1-2 minutes. With default minute polling and open ala
 
 ## 1.1 Copy a Company API key
 
-3. Use a key of type **Company** (listed under the key name). Hover over the key value and click the copy icon. Goes to `SocradarApiKey` in the Azure form (11).
+3. Use a key of type **Company** (listed under the key name). Hover over the key value and click the copy icon. Goes to **SOCRadar API key** in the Azure form (11).
    The key is needed in the deployment form. Actions sending it have hidden inputs in run history. Alarm data remains visible; restrict access to authorized users.
 
 ![API keys](images/1-1-api-keys.jpg)
@@ -34,7 +34,7 @@ The deployment takes about 1-2 minutes. With default minute polling and open ala
 ## 1.2 Find the Company ID
 
 4. Click **API References** in the same menu.
-5. Open any request, for example **Incident API V4 > Retrieve incident details**. In the example URL `.../api/company/<number>/incidents/v4` the number is your Company ID. Goes to `CompanyId` in the Azure form (12).
+5. Open any request, for example **Incident API V4 > Retrieve incident details**. In the example URL `.../api/company/<number>/incidents/v4` the number is your Company ID. Goes to **Company ID** in the Azure form (12).
 
 ![Company ID](images/1-2-company-id.jpg)
 
@@ -48,21 +48,16 @@ The deployment takes about 1-2 minutes. With default minute polling and open ala
 
 Check the subscription. Leave every field you are not told to change.
 
-7. **Resource group**: the one that already holds your Microsoft Sentinel workspace. **Create new** works with `DeployNewWorkspace=true` in step 10.
+7. **Resource group**: the one that already holds your Microsoft Sentinel workspace. **Create new** works with **Create workspace** set to **Yes** in step 10.
 8. **Region**: the region of that resource group.
-9. `WorkspaceName`: the name of your Microsoft Sentinel workspace.
-10. `DeployNewWorkspace`: the default `false` uses the existing workspace in the resource group you chose. A name that does not exist fails before anything is created. Set it to `true` to create the workspace and enable Microsoft Sentinel.
-11. `SocradarApiKey`: the key from 3.
-12. `CompanyId`: the number from 5.
-13. Review the optional Import settings:
-    - `ImportDailyHour` defaults to `Keep`. It keeps a supported daily schedule on redeployment and otherwise uses minute polling. `Off` selects minute polling explicitly. `PollingIntervalMinutes` defaults to `5` and also applies to Sync.
-    - To run Import in one hour each day, select `0` to `23` and set `ImportTimeZone` (default `GMT Standard Time`). For example, `12` schedules runs at 12:00, 12:05 and every five minutes through 12:55 in that time zone.
-    - `InitialLookbackMinutes` defaults to `600` and accepts `10` to `10080` (7 days). When no checkpoint exists, it sets the lookback, with a minimum of `1515` minutes for daily Import.
-    - **Alarm statuses to import:** Open is selected by default. Select On hold for active alarms being investigated and Closed for completed alarms. In AlertBacked mode closed alarms go to the alarms table without opening incidents. Select at least one status.
-    - **Severities to import:** Critical, High, Medium, Low and Info are all selected by default. Select at least one severity.
-    - **Sync severity:** Yes by default. Closing an eligible incident writes severity only when it raises the SOCRadar severity.
-    - Leave `IncidentMode` at its default, `AlertBacked`, for the Defender incident flow in this guide.
-14. **Review + create**, then **Create**. Takes 1-2 minutes.
+9. **Workspace name**: the name of your Microsoft Sentinel workspace.
+10. **Create workspace**: **No** uses the existing workspace. Choose **Yes** to create the workspace and enable Microsoft Sentinel. Leave **Workspace region (optional)** and **Workspace resource group (optional)** blank to use the deployment scope.
+11. **SOCRadar API key**: paste the key from 3.
+12. **Company ID**: enter the number from 5.
+13. From **Basics**, select **Scheduling**, then **Incidents and Sync**.
+    - **Scheduling**: **Import schedule** defaults to **Keep the current schedule (recommended)**. Choose **Every few minutes** to use **Polling interval (minutes)**, which defaults to 5 and also applies to Sync. For a daily schedule, choose an hour and set **Import time zone**. **Initial lookback (minutes)** defaults to 600 and accepts 10-10080. Daily Import uses at least 1515 minutes when no checkpoint exists.
+    - **Incidents and Sync**: keep **Incident mode** at **AlertBacked** for the Defender flow in this guide. Select at least one of **Open**, **On hold** and **Closed**, and at least one severity. **Open** and all five severities are selected by default. In AlertBacked mode closed alarms go to the alarms table without opening incidents. **Sync severity** defaults to **Yes** and only raises the SOCRadar severity.
+14. Select **Additional features**, review the defaults, then select **Review + create** and **Create**. Takes 1-2 minutes.
 
 ![Custom deployment](images/2-1-custom-deployment.jpg)
 
@@ -75,13 +70,13 @@ Check the subscription. Leave every field you are not told to change.
 ## 3.0 Resource group > Deployments
 
 16. Left menu **Settings** > **Deployments**.
-17. Check that the main deployment and `deploy-alert-backed-rule` show **Succeeded**. The latter installs the analytics rules for alert-backed mode. A deployment using `Keep` also shows a `read-import-schedule-...` record.
+17. Check that the main deployment and `deploy-alert-backed-rule` show **Succeeded**. The latter installs the analytics rules for alert-backed mode. A deployment using **Keep the current schedule (recommended)** also shows a `read-import-schedule-...` record.
 
 ![Deployments](images/3-0-deployments.jpg)
 
 ## 3.1 Resource group > Overview
 
-The screenshot is from a deployment with `Deploy New Workspace = true`: 10 resources, the Log Analytics workspace with Microsoft Sentinel, the checkpoint storage account, a data collection endpoint with two data collection rules, the Microsoft Sentinel API connection, the **SOCRadar Integration Dashboard** workbook and the two Logic Apps. With an existing workspace the list looks the same, plus whatever the resource group already held.
+The screenshot is from a deployment with **Create workspace** set to **Yes**: 10 resources, the Log Analytics workspace with Microsoft Sentinel, the checkpoint storage account, a data collection endpoint with two data collection rules, the Microsoft Sentinel API connection, the **SOCRadar Integration Dashboard** workbook and the two Logic Apps. With an existing workspace the list looks the same, plus whatever the resource group already held.
 
 18. Click **Overview** to see the resources.
 19. **SOCRadar-Alarm-Import**: opened in 4.0.
@@ -98,7 +93,7 @@ With minute polling, the first Import run is scheduled about 3 minutes after dep
 If it shows **Failed**, open the run and then **Pagination_Loop**:
 
 - `Unauthorized` on **Get_SOCRadar_Page** means HTTP 401: the key does not belong to this Company ID. HTTP 402 means no credit, an inactive key or an invalid key. Fix it as described in [Rotating the API key](../README.md#rotating-the-api-key).
-- A wrong `WorkspaceName` with `DeployNewWorkspace=false` fails deployment before anything is created.
+- An incorrect **Workspace name** with **Create workspace** set to **No** fails deployment before anything is created.
 
 ![Import run history](images/4-0-import-runs.jpg)
 
@@ -174,7 +169,7 @@ If the list opens with a **Priority score** filter of 15 to 100, the SOCRadar ca
 
 1. Open **SOCRadar-Alarm-Import**. Record its current **Recurrence** settings in **Logic app designer** and its enabled state. Under **Development Tools** > **Versions**, note the version you want to compare. Previous versions open in read-only mode. [View previous workflow versions](https://learn.microsoft.com/en-us/azure/logic-apps/manage-logic-apps-with-azure-portal?tabs=consumption#view-previous-versions).
 2. Record the query, interval and lookback for any customized SOCRadar analytics rule. See [check an analytics rule's schedule](#71-check-an-analytics-rules-schedule).
-3. Deploy to the same resource group and workspace. Leave `ImportDailyHour` at its default, `Keep`, to preserve a daily schedule (Day/1 with one hour, or every 24 hours) with one hour and minute slots at least five minutes apart. On a first deployment or with an unsupported schedule, `Keep` uses `PollingIntervalMinutes`. Choose `Off` for minute polling or an hour from `0` to `23` to set a new daily schedule in `ImportTimeZone`. For a custom Recurrence, set `minutes` or `startTime` to fix the minute of the hour. Azure chooses the minute when both are omitted and may change it on redeployment.
+3. Deploy to the same resource group and workspace. **Incident mode** defaults to **AlertBacked** on redeployment, including for a previous Direct installation. Select **Direct** to keep that mode. If your previous deployment used `ImportAllStatuses=true`, select **Open**, **On hold** and **Closed** again. Under **Import schedule**, **Keep the current schedule (recommended)** preserves supported daily schedules and uses **Polling interval (minutes)** otherwise. Choose **Every few minutes** for minute polling or choose a daily hour and set **Import time zone**. For a custom Recurrence, set `minutes` or `startTime` to fix the minute of the hour. Azure chooses the minute when both are omitted and may change it on redeployment.
 4. After deploying, compare the recurrence, enabled state and analytics rule settings with your notes. Redeployment re-enables the Logic Apps, and returns analytics rule timing, query and state, and Sync, to the template values.
 5. Without a checkpoint, daily Import looks back at least 1515 minutes. AlertBacked Import handles up to 16 new alarms per run with daily scheduling or the default five-minute polling interval. Other minute intervals use a different cap.
 6. Existing alarm rows keep their original fields. New imports populate `Content`, `AlarmDetails`, `ContentRemovedKeys` and `ContentTruncated`; old rows have empty `Content` and `AlarmDetails`. See [What the alarm table keeps](../README.md#what-the-alarm-table-keeps).

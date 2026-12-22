@@ -13,6 +13,22 @@ SCOPE_DEFAULTS = {
     "WorkspaceLocation": ("[resourceGroup().location]", "location()"),
     "WorkspaceResourceGroup": ("[resourceGroup().name]", "resourceGroup().name"),
 }
+NAME_EXAMPLES = {
+    "WorkspaceName": (
+        ("a-01", "a" * 63),
+        ("", "abc", "a" * 64, "-abcd", "abcd-", "ab_cd", "ab.cd", "abcd\n"),
+    ),
+    "WorkspaceResourceGroup": (
+        ("", "a", "a" * 90, "Prod.east_2-(rg)", "\u00dcretim.\u0661", "rg\U00010400\U0001d7d8", "\U00010400" * 90),
+        (".", "team.", "a" * 91, "sp ace", "bad/name", "team\n", "name\u00b2", "e\u0301", "rg\U0001f600", "\U00010400" * 91),
+    ),
+}
+
+
+def utf16_units(value):
+    # A JavaScript RegExp without the Unicode flag sees supplementary characters as pairs.
+    data = value.encode("utf-16-le")
+    return "".join(chr(int.from_bytes(data[i:i + 2], "little")) for i in range(0, len(data), 2))
 
 
 def check_helper_visibility(name, expression, step, elements):
@@ -53,6 +69,14 @@ def check_parameter(name, parameter, control, reference, output):
     options = constraints.get("allowedValues", [])
     default = control.get("defaultValue")
     assert control["toolTip"].strip(), f"{name}: missing tooltip"
+
+    if name in NAME_EXAMPLES:
+        valid, invalid = NAME_EXAMPLES[name]
+        matches = re.compile(constraints["regex"]).fullmatch
+        for value in valid:
+            assert matches(utf16_units(value)), f"{name}: rejected {value!r}"
+        for value in invalid:
+            assert not matches(utf16_units(value)), f"{name}: accepted {value!r}"
 
     if "defaultValue" not in parameter:
         assert "defaultValue" not in control, f"{name}: unexpected default"
