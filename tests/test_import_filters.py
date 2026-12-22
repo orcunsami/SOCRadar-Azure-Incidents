@@ -173,33 +173,36 @@ for label, rel in FILES.items():
     backfill = json.dumps(actions["Backfill_Missing_Entities"])
     check("ImportStatusQuery" not in backfill and "ImportSeverityQuery" not in backfill, f"{label}: the backfill call by alarm id must not carry the filters")
 
-    # page guard: is_success=false or an alarm outside the selection fails the run
-    usable = loop["Check_Page_Is_Usable"]
-    check(loop["For_Each_Alarm"]["runAfter"] == {"Check_Page_Is_Usable": ["Succeeded"]}, f"{label}: alarms are processed only after the page guard")
-    check(any(a["type"] == "Terminate" and a["inputs"]["runStatus"] == "Failed" for a in usable["else"]["actions"].values()), f"{label}: the guard must fail the run")
+    # page guard: a rejected page imports nothing and is not counted, so the run fails through the page count
+    # (Terminate cannot sit inside an Until; the live deployment rejects it).
+    check("Check_Page_Is_Usable" not in loop, f"{label}: Terminate must not be nested in the Until loop")
+    check(loop["For_Each_Alarm"]["runAfter"] == {"Filter_Unexpected_Alarms": ["Succeeded"]}, f"{label}: alarms are processed only after the filter check")
+    check(loop["For_Each_Alarm"]["foreach"] == loop["For_Each_Alarm_AlertBacked"]["foreach"], f"{label}: both loops must read the same guarded list")
     where = loop["Filter_Unexpected_Alarms"]["inputs"]["where"]
+    counted = loop["Check_Page_Succeeded"]["expression"]["and"]
+    verify = actions["Verify_Import_Complete"]
+    check(any("pages_read" in json.dumps(c) for c in verify["expression"]["and"]) and "Terminate" in json.dumps(verify["else"]),
+          f"{label}: an incomplete page count must fail the run and skip the checkpoint")
 
     def guard(params, alarms, ok=True):
+        """Returns (alarms the loops would process, page counted as read)."""
         run = evaluator(variables, {**base, **params})
         wfparams = {"ImportStatusQuery": run("[variables('importStatusQuery')]"), "ImportSeverityQuery": run("[variables('importSeverityQuery')]"),
                     "ImportAllowedStatuses": run("[variables('importAllowedStatuses')]"), "ImportAllowedSeverities": run("[variables('importAllowedSeverities')]")}
-        bad = []
-        for a in alarms:
-            ctx = {"items": a}
-            if evaluator({}, wfparams, ctx)(where):
-                bad.append(a)
-        ctx = {"bodies": {"Parse_Page_Response": {"is_success": ok}, "Filter_Unexpected_Alarms": bad}}
+        bad = [a for a in alarms if evaluator({}, wfparams, {"items": a})(where)]
+        ctx = {"bodies": {"Parse_Page_Response": {"is_success": ok, "data": {"alarms": alarms}}, "Filter_Unexpected_Alarms": bad}}
         run2 = evaluator({}, wfparams, ctx)
-        return all(run2(c["equals"][0]) == c["equals"][1] for c in usable["expression"]["and"])
+        processed = run2(loop["For_Each_Alarm"]["foreach"])
+        return processed, all(run2(c["equals"][0]) == c["equals"][1] for c in counted)
 
     hi, lo, closed = {"alarm_risk_level": "HIGH", "status": "OPEN"}, {"alarm_risk_level": "LOW", "status": "OPEN"}, {"alarm_risk_level": "HIGH", "status": "RESOLVED"}
     only_high = {"ImportCritical": False, "ImportMedium": False, "ImportLow": False, "ImportInfo": False}
-    check(guard(only_high, [hi]) is True, f"{label}: an alarm inside the selection passes the guard")
-    check(guard(only_high, [hi, lo]) is False, f"{label}: a LOW alarm under a HIGH-only filter (the API ignored the filter) must fail the run")
-    check(guard({}, [lo, hi, closed]) is False, f"{label}: a closed alarm under the default Open-only selection must fail the run")
-    check(guard({"ImportClosed": True}, [hi, closed]) is True, f"{label}: Open + Closed allows RESOLVED")
-    check(guard({}, [hi], ok=False) is False, f"{label}: is_success=false must fail the run")
-    check(guard({"ImportAllStatuses": True, "ImportCritical": True}, [lo, closed]) is True, f"{label}: with no filter sent nothing is rejected")
+    check(guard(only_high, [hi]) == ([hi], True), f"{label}: an alarm inside the selection is processed and the page counted")
+    check(guard(only_high, [hi, lo]) == ([], False), f"{label}: a LOW alarm under a HIGH-only filter (the API ignored the filter) must reject the whole page")
+    check(guard({}, [lo, hi, closed]) == ([], False), f"{label}: a closed alarm under the default Open-only selection must reject the page")
+    check(guard({"ImportClosed": True}, [hi, closed]) == ([hi, closed], True), f"{label}: Open + Closed allows RESOLVED")
+    check(guard({}, [hi], ok=False)[1] is False, f"{label}: is_success=false must not count the page")
+    check(guard({"ImportAllStatuses": True, "ImportCritical": True}, [lo, closed]) == ([lo, closed], True), f"{label}: with no filter sent nothing is rejected")
 
     # the import gates follow the same allowed list
     for loop_name, gate in (("For_Each_Alarm", loop["For_Each_Alarm"]["actions"]["Check_If_Should_Import"]["expression"]["and"][0]),

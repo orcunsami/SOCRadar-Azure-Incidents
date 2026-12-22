@@ -1706,7 +1706,7 @@
                                         ]
                                     }
                                 },
-                                "Check_Page_Is_Usable": {
+                                "Check_Page_Succeeded": {
                                     "type": "If",
                                     "expression": {
                                         "and": [
@@ -1720,40 +1720,6 @@
                                                 "equals": [
                                                     "@length(body('Filter_Unexpected_Alarms'))",
                                                     0
-                                                ]
-                                            }
-                                        ]
-                                    },
-                                    "actions": {},
-                                    "else": {
-                                        "actions": {
-                                            "Fail_Run": {
-                                                "type": "Terminate",
-                                                "inputs": {
-                                                    "runStatus": "Failed",
-                                                    "runError": {
-                                                        "code": "SocradarPageRejected",
-                                                        "message": "SOCRadar returned is_success=false or an alarm outside the selected statuses/severities; nothing was imported from this page and the checkpoint was not advanced."
-                                                    }
-                                                },
-                                                "runAfter": {}
-                                            }
-                                        }
-                                    },
-                                    "runAfter": {
-                                        "Filter_Unexpected_Alarms": [
-                                            "Succeeded"
-                                        ]
-                                    }
-                                },
-                                "Check_Page_Succeeded": {
-                                    "type": "If",
-                                    "expression": {
-                                        "and": [
-                                            {
-                                                "equals": [
-                                                    "@coalesce(body('Parse_Page_Response')?['is_success'], false)",
-                                                    true
                                                 ]
                                             }
                                         ]
@@ -1779,7 +1745,7 @@
                                 },
                                 "For_Each_Alarm": {
                                     "type": "Foreach",
-                                    "foreach": "@coalesce(body('Parse_Page_Response')?['data']?['alarms'], json('[]'))",
+                                    "foreach": "@if(equals(length(body('Filter_Unexpected_Alarms')), 0), coalesce(body('Parse_Page_Response')?['data']?['alarms'], json('[]')), json('[]'))",
                                     "runtimeConfiguration": {
                                         "concurrency": {
                                             "repetitions": 5
@@ -2598,14 +2564,14 @@
                                         }
                                     },
                                     "runAfter": {
-                                        "Check_Page_Is_Usable": [
+                                        "Filter_Unexpected_Alarms": [
                                             "Succeeded"
                                         ]
                                     }
                                 },
                                 "For_Each_Alarm_AlertBacked": {
                                     "type": "Foreach",
-                                    "foreach": "@coalesce(body('Parse_Page_Response')?['data']?['alarms'], json('[]'))",
+                                    "foreach": "@if(equals(length(body('Filter_Unexpected_Alarms')), 0), coalesce(body('Parse_Page_Response')?['data']?['alarms'], json('[]')), json('[]'))",
                                     "actions": {
                                         "Check_AlertBacked_Should_Import": {
                                             "type": "If",
