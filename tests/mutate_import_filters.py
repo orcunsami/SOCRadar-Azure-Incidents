@@ -5,6 +5,7 @@ Run:  python3 tests/mutate_import_filters.py
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -96,6 +97,52 @@ def gate_drops_unknown(t):
 
 run_json("the by-id backfill call carries the filter again", backfill_gets_filter)
 run_json("the import gate drops an unknown status", gate_drops_unknown)
+
+# Remove each value from each known-value list independently, in each template.
+known_mutations = 0
+with tempfile.TemporaryDirectory(prefix="mutf-known-") as root:
+    for rel in FILES:
+        dst = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(os.path.join(REPO, rel), dst)
+    for rel in FILES:
+        dst = os.path.join(root, rel)
+        original = open(dst, encoding="utf-8").read()
+        for match in re.finditer(r"createArray\(([^()]*)\)", original):
+            values = re.findall(r"'([^']+)'", match.group(1))
+            if not values or values[0] not in ("OPEN", "CRITICAL", "INVESTIGATING"):
+                continue
+            for index, value in enumerate(values):
+                remaining = values[:index] + values[index + 1:]
+                replacement = "createArray(" + ", ".join(repr(v) for v in remaining) + ")"
+                mutated = original[:match.start()] + replacement + original[match.end():]
+                with open(dst, "w", encoding="utf-8") as handle:
+                    handle.write(mutated)
+                known_mutations += 1
+                if not run(root):
+                    missed.append(f"{rel}:{match.start()}: removed {value}")
+        # The ARM-generated allowed lists contain the same values in selectable groups.
+        template = json.loads(original)
+        for name in ("importAllowedStatuses", "importAllowedSeverities"):
+            expression = template["variables"][name]
+            for match in re.finditer(r"json\('([^']+)'\)", expression):
+                values = json.loads(match.group(1))
+                for index, value in enumerate(values):
+                    remaining = values[:index] + values[index + 1:]
+                    replacement = "json('" + json.dumps(remaining) + "')"
+                    changed = expression[:match.start()] + replacement + expression[match.end():]
+                    template["variables"][name] = changed
+                    with open(dst, "w", encoding="utf-8") as handle:
+                        json.dump(template, handle)
+                    known_mutations += 1
+                    if not run(root):
+                        missed.append(f"{rel}:{name}: removed {value}")
+                    template["variables"][name] = expression
+        with open(dst, "w", encoding="utf-8") as handle:
+            handle.write(original)
+print(f"Known-value list deletions tested: {known_mutations}")
+if known_mutations != 212:
+    missed.append(f"Expected 212 known-value mutations, got {known_mutations}")
 
 FORM = os.path.join(REPO, "createUiDefinition.json")
 BARE = "not(steps('incidentSync').ImportOpen), not(steps('incidentSync').ImportOnHold)"

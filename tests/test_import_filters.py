@@ -116,6 +116,24 @@ def pagination(template):
 for label, rel in FILES.items():
     with open(os.path.join(REPO, rel), encoding="utf-8") as f:
         template = json.load(f)
+    # Every literal known-value list must match the reference groups, including
+    # the page filters, both import gates, both audit messages and the On hold gate.
+    known_lists = {
+        tuple(["OPEN"] + ON_HOLD + CLOSED): 6,
+        tuple(severity for _, severity in SEVS): 4,
+        tuple(ON_HOLD): 1,
+    }
+    expected_values = set(value for group in known_lists for value in group)
+    actual_lists = []
+    for match in re.finditer(r"createArray\(([^()]*)\)", json.dumps(template)):
+        values = tuple(re.findall(r"'([^']+)'", match.group(1)))
+        if expected_values.intersection(values):
+            actual_lists.append(values)
+    for group, count in known_lists.items():
+        check(actual_lists.count(group) == count,
+              f"{label}: expected {count} identical known-value lists for {group}")
+    check(len(actual_lists) == sum(known_lists.values()),
+          f"{label}: unexpected known-value list")
     variables = template["variables"]
     base = {n: p["defaultValue"] for n, p in template["parameters"].items() if "defaultValue" in p}
     for name, default in (("ImportOpen", True), ("ImportOnHold", False), ("ImportClosed", False), ("ImportAllStatuses", False)):
