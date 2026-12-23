@@ -114,7 +114,7 @@ def main(workspace):
     # With the suffix and ellipsis reserved, the cut would retain the first LF of a blank line.
     boundary_prefix = ("SOCRadar Alarm\n\nAlarm ID: blank-boundary\n\nMain Type: Fraud Protection"
                        "\n\nSub Type: Creditcard Leak\n\nSeverity: HIGH\n\nStatus: OPEN"
-                       "\n\nCreated: 2026-12-23\n\nDetails:  \n")
+                       "\n\nCreated: 2026-12-23\n\nAlarm Text:  \n")
     boundary_suffix = "\n\nSOCRadar severity: HIGH\n\nView in SOCRadar: https://example.invalid/alarm/blank-boundary"
     padding = 5000 - len(boundary_prefix + boundary_suffix) - len("...\n")
     fixture = fixture.replace("__WIDE__", WIDE).replace("__PADDING__", str(padding))
@@ -132,7 +132,7 @@ def main(workspace):
     card = descriptions["card"]
     for line in ("bank: Example Bank", "bin number: 411111", "card number: 4111111111111111",
                  "country: TR", "discover date: 2026-12-23", "expiration date: 12/30",
-                 "content preview: line 1  \nx  \nline 3", "Details:  \ndetail 1  \nx\n\ndetail 3", "asset: primary", "Tags: fraud, stolen, card"):
+                 "content preview: line 1  \nx  \nline 3", "Alarm Text:  \ndetail 1  \nx\n\ndetail 3", "asset: primary", "Tags: fraud, stolen, card"):
         assert line in card, line
     assert "fallback" not in card and "nullable: null" in card and "empty:" in card
     assert "Content:" not in descriptions["empty"]

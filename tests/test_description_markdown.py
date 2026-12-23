@@ -183,7 +183,7 @@ def render(content, available_keys, details, header, link):
     return header + cap(details, max(0, budget - upper_bytes(content_text))) + content_text + link
 
 
-header = "SOCRadar Alarm\n\nSeverity: HIGH\n\nDetails:\n"
+header = "SOCRadar Alarm\n\nSeverity: HIGH\n\nAlarm Text:\n"
 link = "\n\nView in SOCRadar: https://example.invalid/alarm/1"
 sample = {"password": r"sample\|pass &lt;", "email": "sample@example.invalid",
           "credential_details": {"token": "sample-token"}, "notes": "first\r\n<x>"}
