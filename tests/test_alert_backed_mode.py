@@ -508,8 +508,8 @@ if root_nested:
               "content must be plain 'Field: value' lines, not a pipe table (Defender does not render markdown)")
         check('strcat("\\n\\nView in SOCRadar: ", AlarmUrl, ' in query,
               "the SOCRadar link must start after a blank line, not glue onto the severity marker")
-        check(r'AlarmUrl, "\n\nFull alarm data is in Log Analytics:  \nSOCRadar_Alarms_CL | where AlarmId == \"", AlarmId, "\"")' + "\n| extend DescriptionSuffix" in query,
-              "the Log Analytics note must be the last text of the description and reserved before the cut")
+        check(r'AlarmUrl, "\n\nFull alarm data is in Log Analytics:  \nSOCRadar_Alarms_CL | where tolong(AlarmId) == ", AlarmId)' + "\n| extend DescriptionSuffix" in query,
+              "the Log Analytics note must be the last text, reserved before the cut and free of double quotes (Microsoft Sentinel turns them into _)")
         # Defender shows the description as raw text, so markdown escapes would be read literally
         # ("\\_admin\\_", "&lt;", "\\|"). The alert description is plain text on purpose.
         check("&lt;" not in query and "&gt;" not in query and "SafeValue" not in query,
