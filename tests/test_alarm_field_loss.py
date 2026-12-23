@@ -4,6 +4,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 REPO = Path(os.environ.get("FIELD_LOSS_REPO", Path(__file__).resolve().parents[1]))
@@ -13,7 +14,7 @@ ALARMS = "Playbooks/SOCRadar-Alarms-Infrastructure/azuredeploy.json"
 AUDIT = "Playbooks/SOCRadar-Audit-Infrastructure/azuredeploy.json"
 
 ALARMS_TRANSFORM = (
-    "source | extend Content = AlarmPayload['content'] | extend AlarmDetails = AlarmPayload | extend ContentRemovedKeys = dynamic([])"
+    "source | extend Content = AlarmPayload['content'] | extend AlarmDetails = AlarmPayload | extend ContentRemovedKeys = parse_json('[]')"
     " | extend ContentTruncated = (strlen(tostring(Content)) > 64000 or strlen(tostring(AlarmDetails)) > 64000"
     " or strlen(tostring(AlarmPayload)) > 64000 or strlen(AlarmText) > 64000)"
 )
@@ -44,6 +45,23 @@ def actions(node):
                 yield name, value
             yield from actions(value)
 
+
+def transforms(node):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "transformKql":
+                yield value
+            else:
+                yield from transforms(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from transforms(value)
+
+
+for rel in (ROOT, IMPORT, ALARMS, AUDIT):
+    for transform in transforms(load(rel)):
+        check(not re.search(r"\bdynamic\s*\(", transform, re.IGNORECASE),
+              f"{rel}: transformKql must use parse_json instead of dynamic literals")
 
 for rel in (ROOT, ALARMS):
     template = load(rel)

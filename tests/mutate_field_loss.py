@@ -42,16 +42,17 @@ def drop_column(name):
 CONTENT = "Content = AlarmPayload['content']"
 MUTATIONS = {
     f"Content drops {key}": kql_edit(CONTENT, CONTENT.replace(
-        "AlarmPayload['content']", f"bag_remove_keys(AlarmPayload['content'], dynamic([{key!r}]))"
+        "AlarmPayload['content']", f"bag_remove_keys(AlarmPayload['content'], parse_json('{json.dumps([key])}'))"
     ))
     for key in ("password", "email", "credential_details", "source_full_content", "matched_fragment",
                 "secret_match_text", "$.outer.api_key", "$.outer.token")
 }
 MUTATIONS.update({
+    "DCR rejects dynamic literals": kql_edit("ContentRemovedKeys = parse_json('[]')", "ContentRemovedKeys = dynamic([])"),
     "free-text AlarmText shortened": kql_edit(" | extend ContentTruncated", " | extend AlarmText = substring(AlarmText, 0, 1000) | extend ContentTruncated"),
     "title blanked": kql_edit(" | extend ContentTruncated", " | extend Title = '' | extend ContentTruncated"),
-    "new top-level fields dropped": kql_edit("AlarmDetails = AlarmPayload", "AlarmDetails = bag_remove_keys(AlarmPayload, dynamic(['history']))"),
-    "raw payload overwritten": kql_edit(" | extend ContentTruncated", " | extend AlarmPayload = dynamic({}) | extend ContentTruncated"),
+    "new top-level fields dropped": kql_edit("AlarmDetails = AlarmPayload", """AlarmDetails = bag_remove_keys(AlarmPayload, parse_json('["history"]'))"""),
+    "raw payload overwritten": kql_edit(" | extend ContentTruncated", " | extend AlarmPayload = parse_json('{}') | extend ContentTruncated"),
     "oversize flag removed": kql_edit("> 64000 or strlen(tostring(AlarmDetails))", "> 640000 or strlen(tostring(AlarmDetails))"),
     "Content column missing": drop_column("Content"),
     "AlarmDetails column missing": drop_column("AlarmDetails"),
@@ -73,6 +74,8 @@ for name, mutate in MUTATIONS.items():
         env = dict(os.environ, FIELD_LOSS_REPO=tmp, PYTHONDONTWRITEBYTECODE="1")
         result = subprocess.run([sys.executable, TEST], env=env, capture_output=True, text=True)
         caught = result.returncode == 1 and "ALARM FIELD LOSS CHECK FAILED" in result.stdout
+        if name == "DCR rejects dynamic literals":
+            caught = caught and "transformKql must use parse_json instead of dynamic literals" in result.stdout
         print(("caught " if caught else "BLIND  ") + name)
         if not caught:
             blind.append(name)
