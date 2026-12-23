@@ -22,7 +22,11 @@ jobs:
           set -e
           # A new branch, a force push or a manual run has no usable "before": check the tip commit only.
           if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            RANGE="$TIP~1..$TIP"
+            if git cat-file -e "$TIP~1^{commit}" 2>/dev/null; then
+              RANGE="$TIP~1..$TIP"
+            else
+              RANGE="$TIP"
+            fi
           else
             RANGE="$BASE..$TIP"
           fi
