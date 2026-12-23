@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """On hold alarms open incidents only when ImportOnHold is true; the five rule queries are otherwise untouched.
 
-The old queries come from git (FILTERS_BASE, default the commit before the filters). With ImportOnHold=false
-each evaluated query must equal the old one byte for byte; with true, only the status line changes.
+The baseline queries come from git (FILTERS_BASE, default the last commit that changed the rule text on
+purpose; move it only together with such a change). With ImportOnHold=false each evaluated query must equal
+the baseline byte for byte; with true, only the status line changes.
 
 Run:  python3 tests/test_onhold_rules.py
 """
@@ -15,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from arm_query import render  # noqa: E402
 
 REPO = os.environ.get("FILTERS_REPO") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BASE = os.environ.get("FILTERS_BASE", "ad993aa")
+BASE = os.environ.get("FILTERS_BASE", "a509a27330a4837f54468df67a36f89a47efccf0")
 FILES = ["azuredeploy.json", "Playbooks/SOCRadar-Alarm-Import/azuredeploy.json"]
 OLD_LINE = '| where toupper(Status) == "OPEN"'
 NEW_LINE = '| where toupper(Status) in ("OPEN", "INVESTIGATING", "PENDING_INFO", "LEGAL_REVIEW", "VENDOR_ASSESSMENT")'
@@ -36,7 +37,7 @@ def queries(template):
 for rel in FILES:
     now = queries(json.load(open(os.path.join(REPO, rel), encoding="utf-8")))
     old_text = subprocess.run(["git", "-C", os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "show", f"{BASE}:{rel}"], capture_output=True, text=True, check=True).stdout
-    old = queries(json.loads(old_text))
+    old = [render(q, False) for q in queries(json.loads(old_text))]
     if len(now) != 5 or len(old) != 5:
         failures.append(f"{rel}: expected 5 rule queries, found {len(now)} now and {len(old)} before")
         continue

@@ -413,7 +413,7 @@ def m_content_legacy_only(t):
 
 def m_content_duplicates(t):
     r, _ = rule(t)
-    r["properties"]["query"] = r["properties"]["query"].replace('| summarize arg_min(SourceOrder, *) by FieldKey', '')
+    r["properties"]["query"] = r["properties"]["query"].replace('| where toint(Entry.s) == FirstSource', '')
 
 
 def m_content_empty_dropped(t):
@@ -660,6 +660,12 @@ MUTATIONS = [
     ("Content block capped at five fields", (ROOT, IMPORT), m_content_capped),
     ("Content column ignored", (ROOT, IMPORT), m_content_legacy_only),
     ("Content duplicate field labels", (ROOT, IMPORT), m_content_duplicates),
+    ("planted severity marker kept", (ROOT, IMPORT), q_replace('(?i)(socradar severity):+', '(?i)(zzz):+')),
+    ("planted marker matched case-sensitively", (ROOT, IMPORT), q_replace('(?i)(socradar severity):+', '(socradar severity):+')),
+    ("similar Content keys merged", (ROOT, IMPORT), q_replace('| summarize Entries = make_list(bag_pack("s", SourceOrder, "r", Row)), FirstSource = min(SourceOrder) by FieldKey', '| summarize arg_min(SourceOrder, *) by FieldKey')),
+    ("empty list entries kept", (ROOT, IMPORT), q_replace('where isnotempty(trim(@"\\s", tostring(Item))) and tostring(Item) !in ("{}", "[]")', '')),
+    ("emptied list keeps its label", (ROOT, IMPORT), q_replace('| where array_length(Items) > 0', '')),
+    ("non-object Content lost", (ROOT, IMPORT), q_replace('bag_pack("content", ParsedContent)', 'dynamic({})')),
     ("empty Content drops alarm", (ROOT, IMPORT), m_content_empty_dropped),
     ("nested secret exposed", (ROOT, IMPORT), m_content_nested_secret),
     ("long Content first", (ROOT, IMPORT), m_content_long_first),
