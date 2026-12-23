@@ -142,12 +142,14 @@ if known_mutations != 182:
     missed.append(f"Expected 182 known-value mutations, got {known_mutations}")
 
 FORM = os.path.join(REPO, "createUiDefinition.json")
-BARE = "not(steps('incidentSync').ImportOpen), not(steps('incidentSync').ImportOnHold)"
+OPEN_TERM = "not(coalesce(steps('incidentSync').ImportOpen, bool('true')))"
+HOLD_TERM = "not(steps('incidentSync').ImportOnHold)"
 FORM_MUTATIONS = [
-    ("form: bare and operator in a visible expression", BARE, "not(steps('incidentSync').ImportOpen) and not(steps('incidentSync').ImportOnHold)"),
-    ("form: garbled visible expression", "[and(not(steps('incidentSync').ImportOpen)", "[@@and(not(steps('incidentSync').ImportOpen)"),
+    ("form: bare and operator in a visible expression", f"{OPEN_TERM}, {HOLD_TERM}", f"{OPEN_TERM} and {HOLD_TERM}"),
+    ("form: garbled visible expression", f"[and({OPEN_TERM}", f"[@@and({OPEN_TERM}"),
+    ("form: unset Open fails to use its default", OPEN_TERM, OPEN_TERM.replace("'true'", "'false'")),
     ("form: blocker watches the wrong checkbox", "not(steps('incidentSync').ImportAllStatuses))]", "not(steps('incidentSync').ImportClosed))]"),
-    ("form: blocker always visible", '"visible": "[and(not(steps(\'incidentSync\').ImportOpen)', '"visible": "[or(true(), not(steps(\'incidentSync\').ImportOpen)'),
+    ("form: blocker always visible", f'"visible": "[and({OPEN_TERM}', f'"visible": "[or(true(), {OPEN_TERM}'),
 ]
 for label, old, new in FORM_MUTATIONS:
     text = open(FORM, encoding="ascii").read()

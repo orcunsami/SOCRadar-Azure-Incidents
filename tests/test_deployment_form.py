@@ -1,6 +1,7 @@
 import json
 import re
 import sys
+from itertools import product
 from pathlib import Path
 
 
@@ -31,21 +32,27 @@ NAME_EXAMPLES = {
 
 
 def check_helper_visibility(name, expression, step, elements):
-    """The blocker is visible exactly when none of its checkboxes is selected, in valid createUiDefinition syntax."""
-    assert re.fullmatch(r"\[and\((not\(steps\('\w+'\)\.\w+\)(, )?)+\)\]", expression), f"{name}: visible must be [and(not(A), not(B), ...)] with comma-separated arguments: {expression}"
-    stripped = re.sub(r"'[^']*'", "", expression)
-    assert not re.search(r"\b(and|or)\b(?!\()", stripped), f"{name}: bare and/or operator, createUiDefinition has only and(...)/or(...) functions"
-    refs = re.findall(r"steps\('(\w+)'\)\.(\w+)", expression)
-    boxes = {c["name"] for c in elements if c["type"] == "Microsoft.Common.CheckBox"}
-    group = {r[1] for r in refs}
-    expected_group = INDIVIDUAL_STATUSES | {"ImportAllStatuses"}
-    assert {r[0] for r in refs} == {step} and group <= boxes and group == expected_group, f"{name}: must watch exactly {sorted(expected_group)}, found {sorted(group)}"
-    for state in range(2 ** len(group)):
-        values = {n: bool(state >> i & 1) for i, n in enumerate(sorted(group))}
-        visible = all(not v for v in values.values())
-        evaluated = eval(re.sub(r"steps\('\w+'\)\.(\w+)", lambda m: f"values['{m.group(1)}']", expression[1:-1]).replace("and(", "_and(").replace("not(", "_not("),
-                         {"_and": lambda *a: all(a), "_not": lambda v: not v, "values": values})
-        assert evaluated == visible, f"{name}: visibility wrong for {values}"
+    """Use the displayed default for unset Open, while preserving explicit false."""
+    defaults = {c["name"]: c["defaultValue"] for c in elements if c["type"] == "Microsoft.Common.CheckBox"}
+    statuses = ("ImportOpen", "ImportOnHold", "ImportClosed", "ImportAllStatuses")
+    assert set(defaults) == set(statuses), f"{name}: unexpected status controls"
+    terms = [f"steps('{step}').{status}" for status in statuses]
+    terms[0] = f"coalesce({terms[0]}, bool('true'))"
+    assert expression == f"[and({', '.join(f'not({term})' for term in terms)})]", f"{name}: wrong status predicate"
+
+    translated = re.sub(r"steps\('\w+'\)\.(\w+)", lambda m: f"values['{m.group(1)}']", expression[1:-1])
+    translated = translated.replace("and(", "_and(").replace("not(", "_not(")
+    functions = {
+        "__builtins__": {},
+        "_and": lambda *args: all(args),
+        "_not": lambda value: not value,
+        "coalesce": lambda value, fallback: fallback if value is None else value,
+        "bool": lambda text: text == "true",
+    }
+    for state in product((None, True, False), (True, False), (True, False), (True, False)):
+        values = dict(zip(statuses, state))
+        expected = not any(defaults[status] if value is None else value for status, value in values.items())
+        assert eval(translated, functions, {"values": values}) == expected, f"{name}: visibility wrong for {values}"
 
 
 def check_integer_bounds(name, parameter, constraints):
@@ -91,7 +98,8 @@ def check_parameter(name, parameter, control, reference, output):
         assert default is parameter.get("defaultValue"), f"{name}: checkbox default differs"
         if name in INDIVIDUAL_STATUSES:
             assert control.get("visible") == f"[not({ALL_STATUS_REFERENCE})]", f"{name}: must be hidden when All is selected"
-            reference = f"if({ALL_STATUS_REFERENCE}, bool('false'), coalesce({reference}, bool('false')))"
+            fallback = str(default).lower()
+            reference = f"if({ALL_STATUS_REFERENCE}, bool('false'), coalesce({reference}, bool('{fallback}')))"
         else:
             assert control.get("visible", True) is True, f"{name}: checkbox must remain visible"
         assert output == f"[{reference}]", f"{name}: output binding differs"

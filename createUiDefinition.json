@@ -384,7 +384,7 @@
             "type": "Microsoft.Common.TextBox",
             "label": "Select at least one alarm status above.",
             "toolTip": "Select at least one alarm status above.",
-            "visible": "[and(not(steps('incidentSync').ImportOpen), not(steps('incidentSync').ImportOnHold), not(steps('incidentSync').ImportClosed), not(steps('incidentSync').ImportAllStatuses))]",
+            "visible": "[and(not(coalesce(steps('incidentSync').ImportOpen, bool('true'))), not(steps('incidentSync').ImportOnHold), not(steps('incidentSync').ImportClosed), not(steps('incidentSync').ImportAllStatuses))]",
             "constraints": {
               "required": true,
               "regex": "^$",
@@ -592,7 +592,7 @@
       "PollingIntervalMinutes": "[int(steps('schedule').PollingIntervalMinutes)]",
       "InitialLookbackMinutes": "[int(steps('schedule').InitialLookbackMinutes)]",
       "IncidentMode": "[steps('incidentSync').IncidentMode]",
-      "ImportOpen": "[if(steps('incidentSync').ImportAllStatuses, bool('false'), coalesce(steps('incidentSync').ImportOpen, bool('false')))]",
+      "ImportOpen": "[if(steps('incidentSync').ImportAllStatuses, bool('false'), coalesce(steps('incidentSync').ImportOpen, bool('true')))]",
       "ImportOnHold": "[if(steps('incidentSync').ImportAllStatuses, bool('false'), coalesce(steps('incidentSync').ImportOnHold, bool('false')))]",
       "ImportClosed": "[if(steps('incidentSync').ImportAllStatuses, bool('false'), coalesce(steps('incidentSync').ImportClosed, bool('false')))]",
       "ImportAllStatuses": "[steps('incidentSync').ImportAllStatuses]",
