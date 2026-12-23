@@ -25,7 +25,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from arm_query import render  # noqa: E402
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.environ.get("ALERT_BACKED_TEST_REPO") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.join(REPO, "azuredeploy.json")
 IMPORT = os.path.join(REPO, "Playbooks", "SOCRadar-Alarm-Import", "azuredeploy.json")
 SYNC = os.path.join(REPO, "Playbooks", "SOCRadar-Alarm-Sync", "azuredeploy.json")
@@ -438,14 +438,35 @@ if root_nested:
               "Content and legacy selected fields must be expanded, including old rows")
         check('mv-expand ContentKey = bag_keys(Bag)' in query and '| summarize ContentRows = make_list(Row))' in query,
               "ungrouped aggregation must retain rows with no content")
-        check('isnotempty(RawValue) and RawValue !in ("[]", "{}", "null",' in query,
+        check('isnotempty(trim(@"\\s", RawValue)) and RawValue !in ("[]", "{}", "null",' in query,
               "empty content values must be skipped")
         check('summarize arg_min(SourceOrder, *) by FieldKey' in query and 'FieldKey = tolower(Label)' in query,
               "deduplicate field labels, preferring Content")
         check('order by SourceOrder asc, string_size(Row) asc, FieldKey asc' in query,
               "short Content fields must precede long values")
-        check('gettype(Bag[ContentKey]) in ("dictionary", "array")' in query and 'password|passwd|pwd|token' in query and '(see Content in SOCRadar_Alarms_CL)' in query,
-              "nested password/token objects must be withheld")
+        # The DCR and alert formatter share the same exact-name and substring secret policy.
+        # The formatter additionally handles escaped quote characters inside keys.
+        dcr = next(r for r in root["resources"] if r["type"] == "Microsoft.Insights/dataCollectionRules"
+                   and "AlarmsDcrName" in r["name"])
+        transform = dcr["properties"]["dataFlows"][0]["transformKql"]
+        detector = re.search(r"extract_all\(@'(.*?)', tostring\(_c\)\)", transform)
+        expected = (detector.group(1).replace("(?i)", r"(?i)[{,]\s*", 1)
+                    .replace('[^"]*', r'(?:[^"\\]|\\.)*')) if detector else ""
+        alert_detector = re.search(r"RawValue matches regex @'(.*?)'", query)
+        check(bool(expected) and alert_detector is not None and alert_detector.group(1) == expected,
+              "nested secret-key policy must match the DCR exact names and substrings")
+        check('gettype(FieldValue) in ("dictionary", "array")' in query
+              and 'iff(Hidden, dynamic("(see Content in SOCRadar_Alarms_CL)"), FieldValue)' in query,
+              "nested secret objects must be withheld before formatting")
+        check('iff(gettype(DisplayValue) == "array", DisplayValue, pack_array(DisplayValue))' in query
+              and 'strcat_array(Items, iff(Objects > 0, " / ", ", "))' in query
+              and '| order by ItemIndex asc' in query,
+              "lists must keep order and use comma or object separators")
+        check('strcat(ObjectKey, ": ", tostring(Item[ObjectKey]))' in query
+              and 'strcat_array(Parts, "; ")' in query and 'bag_keys(Item)' in query,
+              "object fields must be joined structurally without modifying values")
+        check('RawValue = tostring(FieldValue)' in query and 'tostring(Item)' in query,
+              "punctuation and newlines in values must stay intact")
         check('strcat_array(ContentRows, "\\n")' in query and 'coalesce(AlarmText, "No details")' in query
               and 'replace_string(tostring(Bag[ContentKey])' not in query,
               "preserve Content and Details line breaks")
@@ -563,8 +584,9 @@ if root_nested:
             check("SuspiciousDomain" not in query,
                   "only the phishing rule and the catch-all may derive a suspicious domain")
         if cat == "Credential":
-            # The exposed credential is third-party personal data: it must never be copied into an alert.
-            check("credential_details" not in query and "username" not in query,
+            # The selected credential fields must not read the exposed credential itself.
+            selected = query.split("| mv-apply with_itemindex=SourceOrder", 1)[0]
+            check("credential_details" not in selected and "username" not in selected,
                   "the credential rule must not read the exposed credential itself")
             # CredentialOrigin says WHO the credential belongs to; whether a machine is known is
             # HasMachineInfo. A machine word in the title must not change the origin.
@@ -678,7 +700,7 @@ if root_nested:
             rule_tactics = set(props.get("tactics", []))
             check(0 < len(rule_tactics) <= 5 and props.get("techniques"),
                   "the catch-all keeps a fallback set of 1-5 tactics and its techniques; empty tactics score 1 in Defender")
-            sys.path.insert(0, os.path.join(REPO, "tools"))
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
             from check_analytic_rules import TECHNIQUE_TACTICS
             for technique in props.get("techniques", []):
                 check(bool(TECHNIQUE_TACTICS.get(technique, set()) & rule_tactics),

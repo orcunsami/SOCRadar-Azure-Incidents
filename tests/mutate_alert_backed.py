@@ -16,11 +16,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from arm_query import render  # noqa: E402
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.environ.get("ALERT_BACKED_TEST_REPO") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.join(REPO, "azuredeploy.json")
 IMPORT = os.path.join(REPO, "Playbooks", "SOCRadar-Alarm-Import", "azuredeploy.json")
 SYNC = os.path.join(REPO, "Playbooks", "SOCRadar-Alarm-Sync", "azuredeploy.json")
-TEST = os.path.join(REPO, "tests", "test_alert_backed_mode.py")
+TEST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_alert_backed_mode.py")
 
 
 def find(actions, name):
@@ -446,6 +446,34 @@ def m_content_wrong_byte_count(t):
     r["properties"]["query"] = r["properties"]["query"].replace('Codepoint < 65536, 3, 4', 'Codepoint < 65536, 1, 1')
 
 
+def m_content_lists_json(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace(
+        'strcat_array(Items, iff(Objects > 0, " / ", ", "))', 'RawValue')
+
+
+def m_content_object_json(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace('strcat_array(Parts, "; ")', 'tostring(Item)')
+
+
+def m_content_objects_wrong_separator(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace('iff(Objects > 0, " / ", ", ")', '", "')
+
+
+def m_content_value_punctuation(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace('tostring(Item[ObjectKey])',
+                                          'replace_string(tostring(Item[ObjectKey]), ",", ";")')
+
+
+def m_content_secret_policy_drift(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace("api_key|apikey|private_key", "apikey")
+
+
+
 def m_phishing_domain_not_ingested(t):
     for res in t["resources"]:
         if res["type"] == "Microsoft.Insights/dataCollectionRules" and "AlarmsDcrName" in res["name"]:
@@ -638,6 +666,11 @@ MUTATIONS = [
     ("Details line breaks flattened", (ROOT, IMPORT), m_content_flat_details),
     ("suffix bytes not reserved", (ROOT, IMPORT), m_content_unreserved_suffix),
     ("multi-byte characters undercounted", (ROOT, IMPORT), m_content_wrong_byte_count),
+    ("list rendered as raw JSON", (ROOT, IMPORT), m_content_lists_json),
+    ("object rendered as raw JSON", (ROOT, IMPORT), m_content_object_json),
+    ("object list uses wrong separator", (ROOT, IMPORT), m_content_objects_wrong_separator),
+    ("object value punctuation modified", (ROOT, IMPORT), m_content_value_punctuation),
+    ("nested secret policy drifts from DCR", (ROOT, IMPORT), m_content_secret_policy_drift),
     ("Content domain read from the payload key", (ROOT, IMPORT), m_content_domain_from_payload),
     ("domain no longer read from the alarm text", (ROOT, IMPORT), m_domain_from_payload_only),
     ("phishing domain regex takes a comma list whole", (ROOT, IMPORT), m_domain_regex_greedy),
@@ -662,11 +695,11 @@ MUTATIONS = [
 ]
 
 
-def main():
+def main(shard_index=0, shard_count=1):
     import inspect
     blind = []
     total = 0
-    for name, paths, mutate in MUTATIONS:
+    for name, paths, mutate in MUTATIONS[shard_index::shard_count]:
         scoped = "rule(t)" in inspect.getsource(mutate)
         bit = 0
         for index in (range(len(CATS)) if scoped else [0]):
@@ -717,4 +750,16 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--shard", default="1/1", help="one-based shard index/count; use an isolated test root per shard")
+    args = parser.parse_args()
+    try:
+        index, count = map(int, args.shard.split("/"))
+        if not 1 <= index <= count:
+            raise ValueError
+    except ValueError:
+        parser.error("--shard must be INDEX/COUNT with 1 <= INDEX <= COUNT")
+    if count > 1 and not os.environ.get("ALERT_BACKED_TEST_REPO"):
+        parser.error("sharded mutation requires an isolated ALERT_BACKED_TEST_REPO")
+    sys.exit(main(index - 1, count))

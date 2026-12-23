@@ -542,7 +542,7 @@ Notes from deploying these on a live workspace:
 - To branch on a specific rule, use the rule id (`IncidentRelatedAnalyticRuleIds`) as the first sample does:
   one rule is one alarm type.
 
-The credential rule shows available Content fields. Named secrets removed at ingestion and nested password or token objects are withheld from the alert.
+The credential rule shows available Content fields. Named secrets removed at ingestion and objects with nested keys matching the Content secret policy are withheld from the alert.
 
 ### Microsoft Defender portal
 
@@ -624,7 +624,9 @@ What is different in `AlertBacked`:
   High, MEDIUM -> Medium, everything else -> Low); label `SOCRadar` only. The description is a
   report of plain "Field: value" lines. Content comes from the non-empty fields of
   SOCRadar_Alarms_CL.Content, followed by selected alarm fields without duplicates. Shorter
-  fields come first within each group. Content and Details preserve line breaks. The 5000-byte
+  fields come first within each group. Lists use commas, object fields use semicolons, and
+  object lists use slashes. Values deeper than one object level retain JSON when needed.
+  Nested keys use the same secret policy as Content ingestion. Line breaks are preserved. The 5000-byte
   budget reserves a `SOCRadar severity: <LEVEL>`
   line, then the link to the alarm. These incidents carry no `SOCRadar-Severity-*` label, so Sync
   reads the level from that line and severity write-back behaves as in Direct mode; editing the
