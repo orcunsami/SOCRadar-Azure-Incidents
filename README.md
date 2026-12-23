@@ -542,7 +542,7 @@ Notes from deploying these on a live workspace:
 - To branch on a specific rule, use the rule id (`IncidentRelatedAnalyticRuleIds`) as the first sample does:
   one rule is one alarm type.
 
-The credential rule never copies the exposed credential (user name, URL, password) into an alert.
+The credential rule shows available Content fields. Named secrets removed at ingestion and nested password or token objects are withheld from the alert.
 
 ### Microsoft Defender portal
 
@@ -622,10 +622,10 @@ What is different in `AlertBacked`:
   dependency.
 - Incident title `[SOCRadar] #<id> - <title>`; severity mapped as in Direct mode (CRITICAL/HIGH ->
   High, MEDIUM -> Medium, everything else -> Low); label `SOCRadar` only. The description is a
-  report of plain "Field: value" lines (alarm id/type/severity/status/date, the alarm text, and
-  a Content block of up to 5 "Field: value" lines of at most 160 characters -- suspicious
-  domain, compromised IPs/domains, malware family/path, asset, tags), budgeted to stay inside the alert description's byte limit; it has no table and no markdown escaping
-  because the Defender portal shows the description as raw text. It ends with a `SOCRadar severity: <LEVEL>`
+  report of plain "Field: value" lines. Content comes from the non-empty fields of
+  SOCRadar_Alarms_CL.Content, followed by selected alarm fields without duplicates. Shorter
+  fields come first within each group. Content and Details preserve line breaks. The 5000-byte
+  budget reserves a `SOCRadar severity: <LEVEL>`
   line, then the link to the alarm. These incidents carry no `SOCRadar-Severity-*` label, so Sync
   reads the level from that line and severity write-back behaves as in Direct mode; editing the
   line away only switches the write-back off for that incident.

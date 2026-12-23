@@ -125,7 +125,7 @@ Go back to the resource group and open **SOCRadar-Alarm-Sync** (20).
 Open **Microsoft Sentinel**, pick the workspace.
 
 23. **Configuration** > **Analytics**.
-24. Five rules named `SOCRadar - ...` are **Enabled**: Lookalike and phishing domain, Vulnerability and CVE, Data leak and PII exposure, Other alarms, Credential exposure. Each one raises an alert, and an incident, for every matching alarm.
+24. Five rules named `SOCRadar - ...` are **Enabled**: Lookalike and phishing domain, Vulnerability and CVE, Data leak and PII exposure, Other alarms, Credential exposure. Each one raises an alert, and an incident, for every matching alarm. Incident descriptions show non-empty Content fields, then selected alarm fields without duplicates. Line breaks are preserved. The 5000-byte budget reserves the SOCRadar severity line and alarm link. Nested password or token objects are withheld.
 
 ![Analytics](images/5-0-analytics.jpg)
 

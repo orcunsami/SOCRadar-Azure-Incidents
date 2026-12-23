@@ -357,9 +357,7 @@ def m_ioc_column_wrong_index(t):
 
 def m_description_pipe_table(t):
     r, _ = rule(t)
-    q = r["properties"]["query"]
-    r["properties"]["query"] = q.replace('strcat("Content:\\n\\n", strcat_array(array_slice(ContentRows, 0, 5), "\\n\\n"))',
-                                         'strcat("Content:\\n\\n| Field | Value |\\n|---|---|\\n", strcat_array(ContentRows, "\\n"))')
+    r["properties"]["query"] = r["properties"]["query"].replace('Content:\\n\\n', 'Content:\\n\\n| Field | Value |\\n|---|---|\\n')
 
 
 def m_description_link_glued(t):
@@ -391,9 +389,8 @@ def m_five_minute_runs(t):
 
 def m_description_html_escape(t):
     r, _ = rule(t)
-    q = r["properties"]["query"]
-    r["properties"]["query"] = q.replace('| extend DetailsMarkdown = trim(@"\\s", replace_string(replace_string(substring(AlarmText, 0, 1500), "\\r", ""), "\\n", " "))',
-                                         '| extend DetailsMarkdown = trim(@"\\s", replace_string(replace_string(replace_string(replace_string(substring(AlarmText, 0, 1500), "\\r", ""), "\\n", " "), "<", "&lt;"), "*", "\\\\*"))')
+    r["properties"]["query"] = r["properties"]["query"].replace('coalesce(AlarmText, "No details")',
+                                          'replace_string(AlarmText, "<", "&lt;")')
 
 
 def m_dns_from_regex_domain(t):
@@ -404,9 +401,49 @@ def m_dns_from_regex_domain(t):
                 fm["columnName"] = "IoCDomain1"
 
 
-def m_content_uncapped(t):
+def m_content_capped(t):
     r, _ = rule(t)
-    r["properties"]["query"] = r["properties"]["query"].replace("array_slice(ContentRows, 0, 5)", "ContentRows")
+    r["properties"]["query"] = r["properties"]["query"].replace("strcat_array(ContentRows,", "strcat_array(array_slice(ContentRows, 0, 5),")
+
+
+def m_content_legacy_only(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace('parse_json(tostring(column_ifexists("Content", dynamic({}))))', 'dynamic({})')
+
+
+def m_content_duplicates(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace('| summarize arg_min(SourceOrder, *) by FieldKey', '')
+
+
+def m_content_empty_dropped(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace('summarize ContentRows = make_list(Row))', 'summarize ContentRows = make_list(Row) by FieldKey)')
+
+
+def m_content_nested_secret(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace('(see Content in SOCRadar_Alarms_CL)', 'raw value')
+
+
+def m_content_long_first(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace('string_size(Row) asc', 'string_size(Row) desc')
+
+
+def m_content_flat_details(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace('coalesce(AlarmText, "No details")', 'replace_string(AlarmText, "\\n", " ")')
+
+
+def m_content_unreserved_suffix(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace('5000 - string_size(DescriptionSuffix)', '5000')
+
+
+def m_content_wrong_byte_count(t):
+    r, _ = rule(t)
+    r["properties"]["query"] = r["properties"]["query"].replace('Codepoint < 65536, 3, 4', 'Codepoint < 65536, 1, 1')
 
 
 def m_phishing_domain_not_ingested(t):
@@ -592,7 +629,15 @@ MUTATIONS = [
     ("rows are not held back before alerting", (ROOT, IMPORT), m_no_holdback),
     ("description escapes markdown again", (ROOT, IMPORT), m_description_html_escape),
     ("DNS entity is the regex-found domain again", (ROOT, IMPORT), m_dns_from_regex_domain),
-    ("Content block lists every field", (ROOT, IMPORT), m_content_uncapped),
+    ("Content block capped at five fields", (ROOT, IMPORT), m_content_capped),
+    ("Content column ignored", (ROOT, IMPORT), m_content_legacy_only),
+    ("Content duplicate field labels", (ROOT, IMPORT), m_content_duplicates),
+    ("empty Content drops alarm", (ROOT, IMPORT), m_content_empty_dropped),
+    ("nested secret exposed", (ROOT, IMPORT), m_content_nested_secret),
+    ("long Content first", (ROOT, IMPORT), m_content_long_first),
+    ("Details line breaks flattened", (ROOT, IMPORT), m_content_flat_details),
+    ("suffix bytes not reserved", (ROOT, IMPORT), m_content_unreserved_suffix),
+    ("multi-byte characters undercounted", (ROOT, IMPORT), m_content_wrong_byte_count),
     ("Content domain read from the payload key", (ROOT, IMPORT), m_content_domain_from_payload),
     ("domain no longer read from the alarm text", (ROOT, IMPORT), m_domain_from_payload_only),
     ("phishing domain regex takes a comma list whole", (ROOT, IMPORT), m_domain_regex_greedy),

@@ -433,16 +433,29 @@ if root_nested:
         # only channel Sync can read without new credentials, and the label is not there.
         check(override.get("alertDescriptionFormat") == "{{AlarmDescription}}",
               "alert description must be the composed AlarmDescription column")
-        # The description is a markdown report (SOCRadar Alarm header, details, content table,
-        # byte-budgeted link) rather than a flat substring; the two invariants Sync and the
-        # 4800-byte budget actually depend on are that AlarmText still feeds it and the
-        # severity marker still closes it.
-        body_extend = re.search(r"\| extend DescriptionBody = ([^\n]+)", query)
-        check("substring(AlarmText, 0, 1500)" in query,
-              "AlarmDescription must still derive from substring(AlarmText, 0, 1500)")
-        check(body_extend is not None and f'"\\n\\n{SEVERITY_MARK}"' in body_extend.group(1)
-              and body_extend.group(1).rstrip().endswith('toupper(Severity))'),
-              "DescriptionBody must end with the newline + 'SOCRadar severity: ' + toupper(Severity) marker")
+        # Content is generic, selected fields are fallback, and the suffix survives truncation.
+        check('pack_array(parse_json(tostring(column_ifexists("Content", dynamic({})))), AlarmContent)' in query,
+              "Content and legacy selected fields must be expanded, including old rows")
+        check('mv-expand ContentKey = bag_keys(Bag)' in query and '| summarize ContentRows = make_list(Row))' in query,
+              "ungrouped aggregation must retain rows with no content")
+        check('isnotempty(RawValue) and RawValue !in ("[]", "{}", "null",' in query,
+              "empty content values must be skipped")
+        check('summarize arg_min(SourceOrder, *) by FieldKey' in query and 'FieldKey = tolower(Label)' in query,
+              "deduplicate field labels, preferring Content")
+        check('order by SourceOrder asc, string_size(Row) asc, FieldKey asc' in query,
+              "short Content fields must precede long values")
+        check('gettype(Bag[ContentKey]) in ("dictionary", "array")' in query and 'password|passwd|pwd|token' in query and '(see Content in SOCRadar_Alarms_CL)' in query,
+              "nested password/token objects must be withheld")
+        check('strcat_array(ContentRows, "\\n")' in query and 'coalesce(AlarmText, "No details")' in query
+              and 'replace_string(tostring(Bag[ContentKey])' not in query,
+              "preserve Content and Details line breaks")
+        check('DescriptionSuffix = strcat("\\n\\nSOCRadar severity: ", toupper(Severity), DescriptionLink)' in query,
+              "reserve the Sync marker and link together")
+        check('BodyBudget = 5000 - string_size(DescriptionSuffix)' in query
+              and 'row_cumsum(case(Codepoint < 128, 1, Codepoint < 2048, 2, Codepoint < 65536, 3, 4))' in query
+              and 'countif(TotalBytes <= BodyBudget - 3)' in query
+              and 'strcat(iff(NeedsTrim, strcat(substring(DescriptionBody, 0, toint(KeepChars)), "..."), DescriptionBody), DescriptionSuffix)' in query,
+              "truncate only the body at UTF-8 codepoint boundaries, including the ellipsis")
         # The Defender portal shows the description as raw text (measured 2 Nov 2026): a pipe
         # table appears as "| Field | Value |" rows, and a link glued to the severity line
         # reads "HIGHView in SOCRadar". So content is "Field: value" lines and the link is
@@ -470,8 +483,6 @@ if root_nested:
               "the SecurityAlert read must tolerate a workspace where that table does not exist yet")
         check("extend AlarmDescription = " in query and query.index("| extend DescriptionBody") < query.index("| project "),
               "AlarmDescription must be derived before the projection")
-        check("base64_encode_tostring(" in query and "4800" in query and "4900" in query,
-              "AlarmDescription must stay inside the 4800/4900-byte alert-description budget")
         for level, mapped in (("CRITICAL", "High"), ("HIGH", "High"), ("MEDIUM", "Medium")):
             check(f'"{level}"' in query and f'"{mapped}"' in query,
                   f"severity mapping {level}->{mapped} missing from the rule query")
@@ -510,8 +521,8 @@ if root_nested:
         check(all(len(k) <= 20 for k in details), "custom detail keys must be 20 characters or fewer")
         check('IoCUrl1 = iff(IoCUrl1 has "socradar.com", "", IoCUrl1)' in query,
               "a SOCRadar platform link must not become an IoC URL entity")
-        check("array_slice(ContentRows, 0, 5)" in query,
-              "the Content block must stop at the first 5 fields, not list every field the alarm carries")
+        check("array_slice(ContentRows" not in query,
+              "Content is limited only by the total byte budget")
         check(query.count("| extend AlarmContent = pack('") == 1 and f"pack('{CONTENT_FIRST[cat]}'," in query,
               f"the Content block of the {cat} rule must lead with {CONTENT_FIRST[cat]}")
         check('strcat("https://platform.socradar.com/app/company/", CompanyId, '
@@ -726,7 +737,7 @@ if root_nested:
         for part, start, end in (
                 ("classifier", "// One label per alarm", '"Other")'),
                 ("head (dedup, window, link, severity)", "// One alert per alarm.", "| extend SentinelSeverity"),
-                ("description body", "| mv-apply ContentKey", "| extend AlarmDescription = iff"),
+                ("description body", "| mv-apply with_itemindex=SourceOrder", "| extend AlarmDescription = strcat"),
                 ("tail", "| order by TimeGenerated asc", None)):
             texts = {between(q, start, end) for q in queries.values()}
             check(len(texts) == 1, f"the {part} must be byte-identical in all five rules, found {len(texts)} variants")
