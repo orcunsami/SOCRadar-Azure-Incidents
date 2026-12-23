@@ -492,6 +492,10 @@ label from the alarm; never an entity, except on vulnerability alarms where the 
 is what has to be fixed). Severity comes from SOCRadar for every rule. VIP alarms have no rule of
 their own: SOCRadar's alarm data held none to base one on, so they fall into `Other alarms`.
 
+This README does not list the sub types under each main type: there are many of them, and this
+repository is public. Customers can see every main type and sub type in the SOCRadar platform,
+under **Alarm Management**.
+
 `Other alarms` takes many main types, so its tactics come from the alarm: the query adds an
 `AlarmTactics` column and the rule passes it to the alert (`alertTacticsColumnName`). The rule
 itself also lists a fallback set (Reconnaissance, ResourceDevelopment, InitialAccess,
@@ -573,6 +577,19 @@ Finding the incident in Defender:
   lists the custom details; **Open alert page** shows the full description under **What happened**.
 - Automation rules, including the samples, are under **Microsoft Sentinel > Configuration >
   Automation** in the Defender portal (per Microsoft documentation; not measured on this product).
+
+#### Example incident and alert fields
+
+An `AlertBacked` incident in Microsoft Sentinel. The description begins with the alarm's main
+type, sub type, severity and status. The entities come from the alarm. Identifying values are
+blurred. Newer versions show more alarm fields in the description.
+
+![SOCRadar incident in Microsoft Sentinel](docs/images/example-incident.png)
+
+The alert fields in **Logs** for several alarms: main type, sub type, the rule that took the
+alarm, the SOCRadar severity and the alert severity it maps to. The values are blurred.
+
+![SOCRadar alert fields in Logs](docs/images/example-alert-fields.png)
 
 #### Viewing incidents in Microsoft Defender
 
