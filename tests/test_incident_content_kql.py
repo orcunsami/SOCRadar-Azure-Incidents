@@ -116,6 +116,7 @@ def main(workspace):
                        "\n\nSub Type: Creditcard Leak\n\nSeverity: HIGH\n\nStatus: OPEN"
                        "\n\nCreated: 2026-12-23\n\nAlarm Text:  \n")
     boundary_suffix = "\n\nSOCRadar severity: HIGH\n\nView in SOCRadar: https://example.invalid/alarm/blank-boundary"
+    boundary_suffix += "\n\nFull alarm data is in Log Analytics:  \nSOCRadar_Alarms_CL | where AlarmId == \"blank-boundary\""
     padding = 5000 - len(boundary_prefix + boundary_suffix) - len("...\n")
     fixture = fixture.replace("__WIDE__", WIDE).replace("__PADDING__", str(padding))
     rows = query(workspace, fixture + block + "| project AlarmId, AlarmDescription")
@@ -126,7 +127,8 @@ def main(workspace):
         assert len(desc.encode("utf-8")) <= 5000
         assert f"\n\nSOCRadar severity: {level}\n\n" in desc, alarm
         assert desc.lower().count("socradar severity:") == 1, alarm
-        assert desc.endswith(f"https://example.invalid/alarm/{alarm}")
+        assert desc.endswith(f"https://example.invalid/alarm/{alarm}\n\nFull alarm data is in Log Analytics:  \n"
+                             f'SOCRadar_Alarms_CL | where AlarmId == "{alarm}"'), alarm
         assert "\r" not in desc, alarm
         assert all(desc[:br.start()].endswith("  ") for br in re.finditer(r"(?<!\n)\n(?!\n)", desc)), alarm
     card = descriptions["card"]
@@ -190,7 +192,7 @@ def main(workspace):
                 " | summarize outputs=count(), markers=countif(AlarmDescription contains "
                 'strcat("\\n\\nSOCRadar severity: ",toupper(Severity),"\\n\\n")), '
                 'single=countif(countof(tolower(AlarmDescription),"socradar severity:") == 1), '
-                "links=countif(AlarmDescription endswith AlarmUrl), "
+                "links=countif(AlarmDescription endswith strcat(AlarmUrl, '\\n\\nFull alarm data is in Log Analytics:  \\nSOCRadar_Alarms_CL | where AlarmId == \"', AlarmId, '\"')), "
                 r'bad_breaks=sum(countof(SingleBreaks, "\n") - countof(SingleBreaks, "  \n")), '
                 r"raw_json=countif(AlarmDescription matches regex @'(?m)^[^:\r\n]+:\s*[\[{]'), "
                 "max_bytes=coalesce(max(string_size(AlarmDescription)),0)"

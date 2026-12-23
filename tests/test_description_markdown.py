@@ -92,7 +92,10 @@ def validate(acts):
     assert "'Severity: '" in acts["Direct_Description_Body"]["inputs"]
     assert "'Severity: '" in acts["Direct_Description_Header"]["inputs"]
     assert f"lessOrEquals({upper(f'concat({output('Direct_Description_Body')}, {link})')}, 5000)" in acts["Direct_Description_Header"]["inputs"]
-    assert "'&field=alarmId&operator=equals&value=', items('For_Each_Alarm')?['alarm_id'])" in acts["Direct_Description_Link"]["inputs"]
+    note = (f"items('For_Each_Alarm')?['alarm_id'], if(parameters('EnableAlarmsTable'), concat({LF}, {LF}, "
+            f"'Full alarm data is in Log Analytics:  ', {LF}, 'SOCRadar_Alarms_CL | where AlarmId == \"', "
+            "items('For_Each_Alarm')?['alarm_id'], '\"'), ''))")
+    assert acts["Direct_Description_Link"]["inputs"].endswith(note), "the Log Analytics note ends the description"
     assert acts["Direct_Description_Budget"]["inputs"] == f"@max(0, sub(5000, {upper(f'concat({header}, {link})')}))"
     content_budget = output("Direct_Content_Budget")
     candidate = output("Direct_Content_Candidate")
@@ -134,7 +137,12 @@ def drop_password(acts):
     rows["select"] = f"@if(equals(item(), 'password'), '', {rows['select'][1:]})"
 
 
-for mutation in (code_only, drop_password):
+def drop_note(acts):
+    link = acts["Direct_Description_Link"]
+    link["inputs"] = link["inputs"].replace("Full alarm data is in Log Analytics:  ", "")
+
+
+for mutation in (code_only, drop_password, drop_note):
     broken = deepcopy(copies[0])
     broken["Select_Detail_Words"] = acts["Select_Detail_Words"]
     broken["Check_If_Open_Status"] = acts["Check_If_Open_Status"]
@@ -184,7 +192,8 @@ def render(content, available_keys, details, header, link):
 
 
 header = "SOCRadar Alarm\n\nSeverity: HIGH\n\nAlarm Text:\n"
-link = "\n\nView in SOCRadar: https://example.invalid/alarm/1"
+link = ("\n\nView in SOCRadar: https://example.invalid/alarm/1"
+        "\n\nFull alarm data is in Log Analytics:  \nSOCRadar_Alarms_CL | where AlarmId == \"1\"")
 sample = {"password": r"sample\|pass &lt;", "email": "sample@example.invalid",
           "credential_details": {"token": "sample-token"}, "notes": "first\r\n<x>"}
 full = render(sample, list(sample), "details", header, link)
@@ -206,4 +215,4 @@ for ch in ("a", "\u00fc", "\U0001f600"):
     huge_first = render({"password": ch * 7000}, ["password"], "", header, link)
     assert len(huge_first.encode("utf-8")) <= 5000
     assert CODE_OPEN + '{"password":"' + ch * 100 in huge_first and huge_first.endswith(CODE_CLOSE + link)
-print("Direct table, JSON fallback, complete rows and 5000-byte guard verified; 2/2 mutations caught.")
+print("Direct table, JSON fallback, complete rows and 5000-byte guard verified; 3/3 mutations caught.")

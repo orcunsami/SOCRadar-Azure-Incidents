@@ -540,7 +540,7 @@ Notes from deploying these on a live workspace:
 - To branch on a specific rule, use the rule id (`IncidentRelatedAnalyticRuleIds`) as the first sample does:
   one rule is one alarm type.
 
-Incident descriptions display the Content fields the API returns, including nested values, within the 5000-byte description limit.
+Incident descriptions display the Content fields the API returns, including nested values, within the 5000-byte description limit. When the alarm table is installed, the description ends with the Log Analytics query that returns the full alarm.
 
 ### Microsoft Defender portal
 
