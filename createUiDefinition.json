@@ -341,6 +341,7 @@
             "type": "Microsoft.Common.CheckBox",
             "label": "Open",
             "toolTip": "Alarms that are open. This is the default.",
+            "visible": "[not(steps('incidentSync').ImportAllStatuses)]",
             "defaultValue": true
           },
           {
@@ -348,6 +349,7 @@
             "type": "Microsoft.Common.CheckBox",
             "label": "On hold",
             "toolTip": "Alarms being worked: investigating, pending info, legal review, vendor assessment. In AlertBacked mode they open incidents too.",
+            "visible": "[not(steps('incidentSync').ImportAllStatuses)]",
             "defaultValue": false
           },
           {
@@ -355,6 +357,7 @@
             "type": "Microsoft.Common.CheckBox",
             "label": "Closed",
             "toolTip": "Alarms that are done: resolved, false positive, duplicate, processed internally, mitigated, not applicable. In AlertBacked mode, they go to SOCRadar_Alarms_CL without creating incidents. In Direct mode, they create already-closed incidents.",
+            "visible": "[not(steps('incidentSync').ImportAllStatuses)]",
             "defaultValue": false
           },
           {
@@ -577,9 +580,9 @@
       "PollingIntervalMinutes": "[int(steps('schedule').PollingIntervalMinutes)]",
       "InitialLookbackMinutes": "[int(steps('schedule').InitialLookbackMinutes)]",
       "IncidentMode": "[steps('incidentSync').IncidentMode]",
-      "ImportOpen": "[steps('incidentSync').ImportOpen]",
-      "ImportOnHold": "[steps('incidentSync').ImportOnHold]",
-      "ImportClosed": "[steps('incidentSync').ImportClosed]",
+      "ImportOpen": "[if(steps('incidentSync').ImportAllStatuses, bool('false'), coalesce(steps('incidentSync').ImportOpen, bool('false')))]",
+      "ImportOnHold": "[if(steps('incidentSync').ImportAllStatuses, bool('false'), coalesce(steps('incidentSync').ImportOnHold, bool('false')))]",
+      "ImportClosed": "[if(steps('incidentSync').ImportAllStatuses, bool('false'), coalesce(steps('incidentSync').ImportClosed, bool('false')))]",
       "ImportAllStatuses": "[steps('incidentSync').ImportAllStatuses]",
       "SyncSeverity": "[bool(steps('incidentSync').SyncSeverity)]",
       "SentinelRoleLevel": "[steps('incidentSync').SentinelRoleLevel]",

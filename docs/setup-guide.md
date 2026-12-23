@@ -62,7 +62,7 @@ Check the subscription. Leave every field you are not told to change. The screen
 
     ![Scheduling](images/2-1-scheduling.jpg)
 
-    - **Incidents and Sync**: keep **Incident mode** at **AlertBacked** for the Defender flow in this guide. Select at least one of **Open**, **On hold**, **Closed** and **All**. **Open** is selected by default. Import includes all severities. In AlertBacked mode, **All** opens incidents for Open and On hold alarms and stores Closed alarms in the alarms table. **Sync severity** defaults to **Yes** and only raises the SOCRadar severity.
+    - **Incidents and Sync**: keep **Incident mode** at **AlertBacked** for the Defender flow in this guide. Select at least one of **Open**, **On hold**, **Closed** and **All**. **Open** is selected by default. Selecting **All** hides the individual status checkboxes until you clear it. Import includes all severities. In AlertBacked mode, **All** opens incidents for Open and On hold alarms and stores Closed alarms in the alarms table. **Sync severity** defaults to **Yes** and only raises the SOCRadar severity.
 
     ![Incidents and Sync](images/2-1-incidents-sync.jpg)
 

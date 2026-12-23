@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 EXCLUDED = {"_triggerStartTime"}
 # Controls that exist only to hold the wizard on an invalid selection; they feed no parameter.
 HELPERS = {"statusSelectionCheck"}
+INDIVIDUAL_STATUSES = {"ImportOpen", "ImportOnHold", "ImportClosed"}
+ALL_STATUS_REFERENCE = "steps('incidentSync').ImportAllStatuses"
 SCOPE_DEFAULTS = {
     "WorkspaceLocation": ("[resourceGroup().location]", "location()"),
     "WorkspaceResourceGroup": ("[resourceGroup().name]", "resourceGroup().name"),
@@ -33,7 +35,7 @@ def check_helper_visibility(name, expression, step, elements):
     refs = re.findall(r"steps\('(\w+)'\)\.(\w+)", expression)
     boxes = {c["name"] for c in elements if c["type"] == "Microsoft.Common.CheckBox"}
     group = {r[1] for r in refs}
-    expected_group = {"ImportOpen", "ImportOnHold", "ImportClosed", "ImportAllStatuses"}
+    expected_group = INDIVIDUAL_STATUSES | {"ImportAllStatuses"}
     assert {r[0] for r in refs} == {step} and group <= boxes and group == expected_group, f"{name}: must watch exactly {sorted(expected_group)}, found {sorted(group)}"
     for state in range(2 ** len(group)):
         values = {n: bool(state >> i & 1) for i, n in enumerate(sorted(group))}
@@ -84,6 +86,11 @@ def check_parameter(name, parameter, control, reference, output):
         assert control["type"] == "Microsoft.Common.CheckBox" and control["label"] == "All" and default is False
     if kind == "bool" and control["type"] == "Microsoft.Common.CheckBox":
         assert default is parameter.get("defaultValue"), f"{name}: checkbox default differs"
+        if name in INDIVIDUAL_STATUSES:
+            assert control.get("visible") == f"[not({ALL_STATUS_REFERENCE})]", f"{name}: must be hidden when All is selected"
+            reference = f"if({ALL_STATUS_REFERENCE}, bool('false'), coalesce({reference}, bool('false')))"
+        else:
+            assert control.get("visible", True) is True, f"{name}: checkbox must remain visible"
         assert output == f"[{reference}]", f"{name}: output binding differs"
         return
     if kind == "bool" or "allowedValues" in parameter:
@@ -149,6 +156,11 @@ def check_form(template, form):
     steps = [("basics", definition["basics"])]
     steps.extend((step["name"], step["elements"]) for step in definition["steps"])
     for step, elements in steps:
+        if step == "incidentSync":
+            status_names = INDIVIDUAL_STATUSES | {"ImportAllStatuses"}
+            assert [c["name"] for c in elements if c["name"] in status_names] == [
+                "ImportOpen", "ImportOnHold", "ImportClosed", "ImportAllStatuses",
+            ], "status checkbox order differs"
         for control in elements:
             if control["type"] in ("Microsoft.Common.InfoBox", "Microsoft.Common.TextBlock"):
                 continue

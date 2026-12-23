@@ -200,7 +200,7 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 | `TableRetentionDays` | `365` | Retention for custom tables (30-730) |
 
 For example, select `12` to run Import from 12:00 to 12:55 in the selected time zone.
-Import takes OPEN alarms by default. Select at least one of **Open**, **On hold**, **Closed** and **All**. All severities are imported.
+Import takes OPEN alarms by default. Select at least one of **Open**, **On hold**, **Closed** and **All**. Selecting **All** hides the individual status checkboxes until you clear it. All severities are imported.
 A partial status selection is sent as repeated parameters (`status=OPEN&status=ON_HOLD`). If SOCRadar returns a known status you did not select, that alarm is skipped, the rest of the page is imported, and the run ends Failed without moving the checkpoint. An unknown or empty severity is kept and marked as unrecognised in the audit message. `is_success=false` also fails the run.
 If SOCRadar returns an unknown status or an empty status string, AlertBacked stores the alarm without opening an incident, while Direct creates a Closed incident classified as Undetermined. An alarm with a missing or null status is imported even when Open is not selected, treated as OPEN in both modes, and marked as not recognised in the audit message when audit logging is enabled.
 If you installed earlier with `ImportAllStatuses=true`, select **All** when you redeploy from the form. After redeployment, On hold alarms can also open incidents in AlertBacked mode.
