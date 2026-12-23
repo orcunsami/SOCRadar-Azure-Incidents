@@ -436,6 +436,12 @@ def m_content_flat_details(t):
     r["properties"]["query"] = r["properties"]["query"].replace('coalesce(AlarmText, "No details")', 'replace_string(AlarmText, "\\n", " ")')
 
 
+def m_content_single_break_pass(t):
+    r, _ = rule(t)
+    hard_break = r'| extend DescriptionBody = replace_regex(DescriptionBody, @"([^ \n]) ?\n([^\n])", strcat(@"\1  ", "\n", @"\2"))'
+    r["properties"]["query"] = r["properties"]["query"].replace(hard_break + "\n", "", 1)
+
+
 def m_content_unreserved_suffix(t):
     r, _ = rule(t)
     r["properties"]["query"] = r["properties"]["query"].replace('5000 - string_size(DescriptionSuffix)', '5000')
@@ -670,6 +676,9 @@ MUTATIONS = [
     ("nested secret exposed", (ROOT, IMPORT), m_content_nested_secret),
     ("long Content first", (ROOT, IMPORT), m_content_long_first),
     ("Details line breaks flattened", (ROOT, IMPORT), m_content_flat_details),
+    ("Details CRLF left untouched", (ROOT, IMPORT), q_replace(r'replace_string(DescriptionBody, "\r\n", "\n")', 'DescriptionBody')),
+    ("adjacent one-character lines lose hard breaks", (ROOT, IMPORT), m_content_single_break_pass),
+    ("the budget cut leaves a partial blank line", (ROOT, IMPORT), q_replace(r'trim_end(@"\n+", substring(DescriptionBody, 0, toint(KeepChars)))', 'substring(DescriptionBody, 0, toint(KeepChars))')),
     ("suffix bytes not reserved", (ROOT, IMPORT), m_content_unreserved_suffix),
     ("multi-byte characters undercounted", (ROOT, IMPORT), m_content_wrong_byte_count),
     ("list rendered as raw JSON", (ROOT, IMPORT), m_content_lists_json),

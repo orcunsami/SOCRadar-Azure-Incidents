@@ -364,8 +364,13 @@ check(48 // (10 // 5 + 1) == 16, "cap at the default 5-minute polling should be 
 if root_nested:
     inner = root_nested["properties"]["template"]["resources"]
     rules = [r for r in inner if r["type"].endswith("/alertRules")]
-    for r in rules:  # the status line is an expression on ImportOnHold; these checks run the default (false)
-        r["properties"]["query"] = render(r["properties"]["query"], False)
+    for r in rules:
+        expression = r["properties"]["query"]
+        default_query = render(expression, False)
+        all_query = render(expression, False, all_statuses=True)
+        longest = max(len(query.encode("utf-8")) for query in (default_query, all_query))
+        check(longest < 10000, f"query for {r['properties']['displayName']} is {longest} bytes; the limit is 10000")
+        r["properties"]["query"] = default_query
     autos = [r for r in inner if r["type"].endswith("/automationRules")]
     samples = [a for a in autos if "Sample" in a["name"]]
     autos = [a for a in autos if "Sample" not in a["name"]]
@@ -485,12 +490,26 @@ if root_nested:
         check('strcat_array(ContentRows, "\\n")' in query and 'coalesce(AlarmText, "No details")' in query
               and 'replace_string(tostring(Bag[ContentKey])' not in query,
               "preserve Content and Details line breaks")
+        crlf_normalized = r'| extend DescriptionBody = replace_string(DescriptionBody, "\r\n", "\n")'
+        hard_breaks = re.findall(
+            r'\| extend DescriptionBody = replace_regex\(DescriptionBody, @"([^"]+)", '
+            r'strcat\(@"\\1  ", "\\n", @"\\2"\)\)',
+            query[query.index("| extend DescriptionBody"):query.index("| extend BodyBudget")],
+        )
+        check(crlf_normalized in query and len(hard_breaks) == 2
+              and query.index(crlf_normalized) < query.index("| extend BodyBudget"),
+              "normalise CRLF and format hard breaks in two passes before budgeting")
+        formatted = "a\nb\nc\n\nx \ny  \nz"
+        for pattern in hard_breaks:
+            formatted = re.sub(pattern, r"\1  \n\2", formatted)
+        check(formatted == "a  \nb  \nc\n\nx  \ny  \nz",
+              "single breaks must render without changing blank lines or existing hard breaks")
         check('DescriptionSuffix = strcat("\\n\\nSOCRadar severity: ", toupper(Severity), DescriptionLink)' in query,
               "reserve the Sync marker and link together")
         check('BodyBudget = 5000 - string_size(DescriptionSuffix)' in query
               and 'row_cumsum(case(Codepoint < 128, 1, Codepoint < 2048, 2, Codepoint < 65536, 3, 4))' in query
               and 'countif(TotalBytes <= BodyBudget - 3)' in query
-              and 'strcat(iff(NeedsTrim, strcat(substring(DescriptionBody, 0, toint(KeepChars)), "..."), DescriptionBody), DescriptionSuffix)' in query,
+              and r'strcat(iff(NeedsTrim, strcat(trim_end(@"\n+", substring(DescriptionBody, 0, toint(KeepChars))), "..."), DescriptionBody), DescriptionSuffix)' in query,
               "truncate only the body at UTF-8 codepoint boundaries, including the ellipsis")
         # The Defender portal shows the description as raw text (measured 2 Nov 2026): a pipe
         # table appears as "| Field | Value |" rows, and a link glued to the severity line
@@ -564,7 +583,6 @@ if root_nested:
         check('strcat("https://platform.socradar.com/app/company/", CompanyId, '
               '"/alarm-management?tab=approved&field=alarmId&operator=equals&value=", AlarmId)' in query,
               "AlarmUrl must open the alarm in the platform (field=alarmId ... value=<id>), the shape Sync parses")
-        check(len(query) < 9000, f"the query is {len(query)} characters; the platform limit is 10000")
         check("MonitoredAsset = tostring(AlarmPayload['alarm_asset'])" in query,
               "MonitoredAsset must come from alarm_asset")
 
