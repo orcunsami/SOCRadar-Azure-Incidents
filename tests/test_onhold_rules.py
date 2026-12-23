@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""On hold alarms open incidents only when ImportOnHold is true; the five rule queries are otherwise untouched.
+"""On hold or All widens only the status line in the five alert-backed rules.
 
 The baseline queries come from git (FILTERS_BASE, default the last commit that changed the rule text on
-purpose; move it only together with such a change). With ImportOnHold=false each evaluated query must equal
-the baseline byte for byte; with true, only the status line changes.
+purpose; move it only together with such a change). With both options off, each query must equal
+the baseline byte for byte. With either option on, only the status line changes.
 
 Run:  python3 tests/test_onhold_rules.py
 """
@@ -42,19 +42,18 @@ for rel in FILES:
         failures.append(f"{rel}: expected 5 rule queries, found {len(now)} now and {len(old)} before")
         continue
     for i, (n, o) in enumerate(zip(now, old)):
-        off, on = render(n, False), render(n, True)
-        if off != o:
-            failures.append(f"{rel} rule {i}: with ImportOnHold=false the query differs from the old one")
         if o.count(OLD_LINE) != 1:
             failures.append(f"{rel} rule {i}: old query has {o.count(OLD_LINE)} status lines")
-        if on != o.replace(OLD_LINE, NEW_LINE):
-            failures.append(f"{rel} rule {i}: with ImportOnHold=true more than the status line changed")
-        if "CLOSED" in on.upper().split("TOUPPER(STATUS)")[1][:140] or "RESOLVED" in on:
-            failures.append(f"{rel} rule {i}: Closed statuses must not open incidents")
+        for on_hold, all_statuses in ((False, False), (True, False), (False, True), (True, True)):
+            selection = f"ImportOnHold={on_hold}, ImportAllStatuses={all_statuses}"
+            query = render(n, on_hold, all_statuses)
+            expected = o.replace(OLD_LINE, NEW_LINE) if on_hold or all_statuses else o
+            if query != expected:
+                failures.append(f"{rel} rule {i}: unexpected query with {selection}")
 
 if failures:
     print("ON HOLD RULES CHECK FAILED")
     for f in failures:
         print("  - " + f)
     sys.exit(1)
-print("On hold rules: 5 rules x 2 templates identical with ImportOnHold=false, only the status line widens with true.")
+print("On hold rules: 5 rules x 2 templates x 4 selections, only the status line widens and excludes Closed.")

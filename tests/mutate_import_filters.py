@@ -165,6 +165,47 @@ for label, old, new in FORM_MUTATIONS:
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+RULE_MUTATIONS = [
+    (
+        "All no longer opens incidents for On hold",
+        "if(or(parameters('ImportOnHold'), parameters('ImportAllStatuses')),",
+        "if(parameters('ImportOnHold'),",
+    ),
+    (
+        "the widened rule opens incidents for a closed alarm",
+        r'\"VENDOR_ASSESSMENT\")',
+        r'\"VENDOR_ASSESSMENT\", \"RESOLVED\")',
+    ),
+]
+with tempfile.TemporaryDirectory(prefix="mutf-onhold-") as root:
+    for rel in FILES:
+        dst = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(os.path.join(REPO, rel), dst)
+    for rel in FILES:
+        dst = os.path.join(root, rel)
+        with open(dst, encoding="ascii") as handle:
+            original = handle.read()
+        for label, old, new in RULE_MUTATIONS:
+            case = f"{rel}: {label}"
+            if old not in original:
+                missed.append(f"{case}: pattern not found")
+                continue
+            with open(dst, "w", encoding="ascii") as handle:
+                handle.write(original.replace(old, new, 1))
+            result = subprocess.run(
+                [sys.executable, os.path.join(REPO, "tests/test_onhold_rules.py")],
+                env=dict(os.environ, FILTERS_REPO=root),
+                capture_output=True,
+                text=True,
+            )
+            caught = result.returncode == 1 and "ON HOLD RULES CHECK FAILED" in result.stdout
+            print(("caught " if caught else "MISSED ") + case)
+            if not caught:
+                missed.append(case)
+        with open(dst, "w", encoding="ascii") as handle:
+            handle.write(original)
+
 if missed:
     print("\nNOT CAUGHT:", *missed, sep="\n  ")
     sys.exit(1)

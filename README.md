@@ -203,7 +203,7 @@ For example, select `12` to run Import from 12:00 to 12:55 in the selected time 
 Import takes OPEN alarms by default. Select at least one of **Open**, **On hold**, **Closed** and **All**. All severities are imported.
 A partial status selection is sent as repeated parameters (`status=OPEN&status=ON_HOLD`). If SOCRadar returns a known status you did not select, that alarm is skipped, the rest of the page is imported, and the run ends Failed without moving the checkpoint. An unknown or empty severity is kept and marked as unrecognised in the audit message. `is_success=false` also fails the run.
 If SOCRadar returns an unknown status or an empty status string, AlertBacked stores the alarm without opening an incident, while Direct creates a Closed incident classified as Undetermined. An alarm with a missing or null status is imported even when Open is not selected, treated as OPEN in both modes, and marked as not recognised in the audit message when audit logging is enabled.
-If you installed earlier with `ImportAllStatuses=true`, select **All** when you redeploy from the form.
+If you installed earlier with `ImportAllStatuses=true`, select **All** when you redeploy from the form. After redeployment, On hold alarms can also open incidents in AlertBacked mode.
 An alarm that was outside the filter and later enters the selection (for example, it moves to On hold) arrives only through the daily five-day rescan.
 If the daily window always ends before 09:00 UTC, the five-day rescan does not run.
 `Keep` preserves once-a-day schedules (Day/1 with one hour, or every 24 hours), including the start time and time zone. Minute slots
@@ -674,7 +674,7 @@ What is different in `AlertBacked`:
   Defender can rename an incident when its correlation merges alerts; then Sync falls back to the
   URL entity, and if the severity line is also absent that incident's severity is not written
   back.
-- With **All** selected, AlertBacked imports every status into the alarms table and opens incidents for OPEN alarms, plus On hold alarms when **On hold** is also selected.
+- With **All** selected, AlertBacked imports every status into the alarms table and opens incidents for OPEN and On hold alarms.
 - The IoC entity enrichment reaches these incidents on the next import run, through the same
   title match it uses for Direct incidents.
 - In minute mode, `PollingIntervalMinutes` below 5 lowers the per-run cap (4 at 1 minute) rather than the
@@ -700,7 +700,7 @@ so switch them off in the portal.
 
 By default only Open alarms are selected. Selecting On hold also imports active alarms in
 INVESTIGATING, PENDING_INFO, LEGAL_REVIEW or VENDOR_ASSESSMENT. In both incident modes they
-can create active incidents. Selecting Closed imports completed alarms into the alarms table
+can create active incidents. In Direct mode, **All** imports On hold alarms as Closed with classification Undetermined unless **On hold** is also selected. Selecting Closed imports completed alarms into the alarms table
 in AlertBacked mode. In Direct mode, each selected closed alarm creates an already-closed
 incident with the classification mapped from its status:
 

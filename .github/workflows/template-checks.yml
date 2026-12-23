@@ -155,7 +155,7 @@ jobs:
       - name: The selection test actually fails when the selection breaks
         run: python3 tests/mutate_import_filters.py
 
-      - name: On hold alarms open incidents only when selected, rules otherwise unchanged
+      - name: On hold alarms open incidents with On hold or All selected
         run: python3 tests/test_onhold_rules.py
 
       - name: No secrets in tracked files

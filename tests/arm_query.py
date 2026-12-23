@@ -1,4 +1,4 @@
-"""Render a rule query that is a [concat(..., if(parameters('ImportOnHold'), A, B), ...)] expression."""
+"""Render a rule query whose status line is selected by an ARM if expression."""
 
 
 def split_args(body):
@@ -37,16 +37,20 @@ def lit(s):
     return s[1:-1].replace("''", "'")
 
 
-def render(expr, on_hold):
-    """Evaluate [concat('..', if(parameters('ImportOnHold'), '..', '..'), '..')] or return the plain string."""
+def render(expr, on_hold, all_statuses=False):
+    """Evaluate the current or historical rule query, or return a plain query."""
     if not expr.startswith("[concat("):
         return expr
     pieces = split_args(expr[len("[concat("):-2])
     out = ""
+    conditions = {
+        "parameters('ImportOnHold')": on_hold,
+        "or(parameters('ImportOnHold'), parameters('ImportAllStatuses'))": on_hold or all_statuses,
+    }
     for p in pieces:
-        if p.startswith("if(parameters('ImportOnHold'),"):
-            a = split_args(p[len("if("):-1])
-            out += lit(a[1] if on_hold else a[2])
+        if p.startswith("if("):
+            condition, selected, default = split_args(p[len("if("):-1])
+            out += lit(selected if conditions[condition] else default)
         else:
             out += lit(p)
     return out

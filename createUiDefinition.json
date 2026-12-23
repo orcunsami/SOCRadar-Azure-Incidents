@@ -361,7 +361,7 @@
             "name": "ImportAllStatuses",
             "type": "Microsoft.Common.CheckBox",
             "label": "All",
-            "toolTip": "Import every alarm status regardless of the other selections. Select On hold as well to create active incidents for on-hold alarms.",
+            "toolTip": "Import every alarm status. In AlertBacked mode, Open and On hold alarms can open incidents.",
             "defaultValue": false
           },
           {
