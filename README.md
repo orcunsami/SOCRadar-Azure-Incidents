@@ -14,7 +14,7 @@ Step-by-step guide with screenshots: [docs/setup-guide.md](docs/setup-guide.md)
 
 Pulls alarms from SOCRadar and opens Microsoft Sentinel incidents. Each incident is titled
 `[SOCRadar] #<alarm id> - <title>` and labelled with the alarm id, type, subtype and SOCRadar
-severity. OPEN alarms only by default. See [Import window and
+severity. The portal form defaults to **All**. The ARM template defaults to **Open** only. See [Import window and
 de-duplication](#import-window-and-de-duplication) for how it picks its window and skips alarms
 it has already imported.
 
@@ -160,8 +160,8 @@ Microsoft Sentinel was not found on the workspace '<name>'
 This used to succeed. The deployment went green and the integration was dead, because a
 workspace can carry the Microsoft Sentinel solution and still have no onboarding state.
 
-`AlertBacked` is the default. In the portal, **Workspace resource group (optional)** appears
-under **Incident mode** only in **Direct** mode. For a cross-RG ARM deployment, set `IncidentMode=Direct`. Without
+**Defender compatible (IncidentMode=AlertBacked)** is the default. In the portal, **Workspace resource group (optional)** appears
+under **Incident mode** only in **Direct (Microsoft Sentinel only)**. For a cross-RG ARM deployment, set `IncidentMode=Direct`. Without
 it, the same step rejects the deployment during template validation, before anything is created:
 
 ```
@@ -189,10 +189,10 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 | `ImportOpen` | `true` | Import OPEN alarms |
 | `ImportOnHold` | `false` | Import ON HOLD alarms (INVESTIGATING, PENDING_INFO, LEGAL_REVIEW, VENDOR_ASSESSMENT). In `AlertBacked` mode they also open incidents |
 | `ImportClosed` | `false` | Import closed alarms (RESOLVED, FALSE_POSITIVE, DUPLICATE, PROCESSED_INTERNALLY, MITIGATED, NOT_APPLICABLE). In `AlertBacked` mode they arrive only in `SOCRadar_Alarms_CL`, never as incidents |
-| `ImportAllStatuses` | `false` | The **All** checkbox. `true` imports all statuses without sending a status filter |
+| `ImportAllStatuses` | `false` | The portal form selects **All** by default. `true` imports all statuses without sending a status filter |
 | `IncidentMode` | `AlertBacked` | `AlertBacked` writes the alarms to `SOCRadar_Alarms_CL` and a scheduled analytics rule raises one alert and one incident per alarm, which is what makes them show up in the Microsoft Defender portal. `Direct` creates the incidents from the import Logic App; they never reach the Defender portal, and it is the only value that works when the workspace is in another resource group -- see [Incident mode](#incident-mode) |
 | `SyncSeverity` | `true` | Push the Microsoft Sentinel severity back to SOCRadar on close. Raise-only, a severity is never lowered -- see [Severity write-back](#severity-write-back) |
-| `EnableIoCEnrichment` | `true` | Attach IP/domain/URL indicators from the alarm to the incident as entities (see [IoC Entity Enrichment](#ioc-entity-enrichment)) |
+| `EnableIoCEnrichment` | `true` | **Extract entities** adds IP, domain and URL entities to Direct incidents through bookmarks. Defender compatible rules map entities automatically (see [IoC Entity Enrichment](#ioc-entity-enrichment)) |
 | `EnableAuditLogging` | `true` | Writes audit events to `SOCRadarAuditLog_CL` |
 | `EnableCredentialRule` | `true` | `AlertBacked` only. `false` switches off the rule that raises an incident for every credential and botnet alarm; those alarms get no incident from any rule -- see [The five rules](#the-five-rules) |
 | `DeploySampleAutomationRules` | `false` | `AlertBacked` only. `true` adds two example automation rules to copy from -- see [Sample automation rules](#sample-automation-rules) |
@@ -201,10 +201,10 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 | `TableRetentionDays` | `365` | Retention for custom tables (30-730) |
 
 For example, select `12` to run Import from 12:00 to 12:55 in the selected time zone.
-Import takes OPEN alarms by default. Select at least one of **Open**, **On hold**, **Closed** and **All**. Selecting **All** hides the individual status checkboxes until you clear it. All severities are imported.
+The portal form defaults to **All**. The ARM template parameter defaults select **Open** only. Clear **All** to see the individual choices, with **Open** selected. Select at least one status. All severities are imported.
 A partial status selection is sent as repeated parameters (`status=OPEN&status=ON_HOLD`). If SOCRadar returns a known status you did not select, that alarm is skipped, the rest of the page is imported, and the run ends Failed without moving the checkpoint. An unknown or empty severity is kept and marked as unrecognised in the audit message. `is_success=false` also fails the run.
 If SOCRadar returns an unknown status or an empty status string, AlertBacked stores the alarm without opening an incident, while Direct creates a Closed incident classified as Undetermined. An alarm with a missing or null status is imported even when Open is not selected, treated as OPEN in both modes, and marked as not recognised in the audit message when audit logging is enabled.
-If you installed earlier with `ImportAllStatuses=true`, select **All** when you redeploy from the form. After redeployment, On hold alarms can also open incidents in AlertBacked mode.
+When you redeploy from the form, clear **All** and reselect your previous statuses if you used a narrower filter. After redeployment, On hold alarms can also open incidents in AlertBacked mode.
 An alarm that was outside the filter and later enters the selection (for example, it moves to On hold) arrives only through the daily five-day rescan.
 If the daily window always ends before 09:00 UTC, the five-day rescan does not run.
 `Keep` preserves once-a-day schedules (Day/1 with one hour, or every 24 hours), including the start time and time zone. Minute slots
@@ -710,11 +710,9 @@ so switch them off in the portal.
 
 ## Importing closed alarms
 
-By default only Open alarms are selected. Selecting On hold also imports active alarms in
+Selecting On hold also imports active alarms in
 INVESTIGATING, PENDING_INFO, LEGAL_REVIEW or VENDOR_ASSESSMENT. In both incident modes they
-can create active incidents. In Direct mode, **All** imports On hold alarms as Closed with classification Undetermined unless **On hold** is also selected. Selecting Closed imports completed alarms into the alarms table
-in AlertBacked mode. In Direct mode, each selected closed alarm creates an already-closed
-incident with the classification mapped from its status:
+can create active incidents. In Direct mode, **All** imports On hold alarms as Closed with classification Undetermined unless **On hold** is also selected. Defender compatible stores imported closed alarms in the alarms table without opening incidents, while Direct creates already-closed incidents with the classification mapped from each alarm's status:
 
 | SOCRadar status | Microsoft Sentinel classification | Classification reason |
 |---|---|---|
@@ -768,9 +766,10 @@ The status mapping in the other direction is fixed:
 ## IoC Entity Enrichment
 
 Microsoft Sentinel's incident API accepts no entities directly, so an incident's **Entities** tab
-is fed only by alerts and bookmarks. With `EnableIoCEnrichment` (default `true`), the import
-playbook extracts IPv4/domain/URL indicators from the alarm, writes them to a bookmark with
-entity mappings, and relates that bookmark to the incident.
+is fed only by alerts and bookmarks. With **Extract entities** enabled (`EnableIoCEnrichment=true` by default),
+the import playbook extracts IPv4, domain and URL indicators from the alarm in Direct mode,
+writes them to a bookmark with entity mappings, and relates that bookmark to the incident.
+Defender compatible analytics rules map entities automatically.
 
 - Up to 100 deduplicated indicators per incident; hashes are not extracted; `socradar.com` and
   filename-like values are excluded.

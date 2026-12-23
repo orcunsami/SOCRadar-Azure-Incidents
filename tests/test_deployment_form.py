@@ -11,7 +11,7 @@ EXCLUDED = {"_triggerStartTime"}
 # Controls that exist only to hold the wizard on an invalid selection; they feed no parameter.
 HELPERS = {"statusSelectionCheck"}
 INDIVIDUAL_STATUSES = {"ImportOpen", "ImportOnHold", "ImportClosed"}
-ALL_STATUS_REFERENCE = "steps('incidentSync').ImportAllStatuses"
+ALL_STATUS_REFERENCE = "coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))"
 DIRECT_MODE = "equals(steps('incidentSync').IncidentMode, 'Direct')"
 NEW_WORKSPACE = "bool(basics('DeployNewWorkspace'))"
 SCOPE_DEFAULTS = {
@@ -32,12 +32,13 @@ NAME_EXAMPLES = {
 
 
 def check_helper_visibility(name, expression, step, elements):
-    """Use the displayed default for unset Open, while preserving explicit false."""
+    """Use the displayed defaults for unset Open and All, preserving explicit false."""
     defaults = {c["name"]: c["defaultValue"] for c in elements if c["type"] == "Microsoft.Common.CheckBox"}
     statuses = ("ImportOpen", "ImportOnHold", "ImportClosed", "ImportAllStatuses")
     assert set(defaults) == set(statuses), f"{name}: unexpected status controls"
     terms = [f"steps('{step}').{status}" for status in statuses]
     terms[0] = f"coalesce({terms[0]}, bool('true'))"
+    terms[-1] = ALL_STATUS_REFERENCE
     assert expression == f"[and({', '.join(f'not({term})' for term in terms)})]", f"{name}: wrong status predicate"
 
     translated = re.sub(r"steps\('\w+'\)\.(\w+)", lambda m: f"values['{m.group(1)}']", expression[1:-1])
@@ -49,7 +50,7 @@ def check_helper_visibility(name, expression, step, elements):
         "coalesce": lambda value, fallback: fallback if value is None else value,
         "bool": lambda text: text == "true",
     }
-    for state in product((None, True, False), (True, False), (True, False), (True, False)):
+    for state in product((None, True, False), (True, False), (True, False), (None, True, False)):
         values = dict(zip(statuses, state))
         expected = not any(defaults[status] if value is None else value for status, value in values.items())
         assert eval(translated, functions, {"values": values}) == expected, f"{name}: visibility wrong for {values}"
@@ -93,7 +94,11 @@ def check_parameter(name, parameter, control, reference, output):
         assert constraints.get("validationMessage", "").strip(), f"{name}: missing validation message"
 
     if name == "ImportAllStatuses":
-        assert control["type"] == "Microsoft.Common.CheckBox" and control["label"] == "All" and default is False
+        assert control["type"] == "Microsoft.Common.CheckBox" and control["label"] == "All" and default is True
+        assert kind == "bool" and parameter["defaultValue"] is False, "ARM must keep its Open-only default"
+        assert control.get("visible", True) is True, "All must remain visible"
+        assert output == f"[{ALL_STATUS_REFERENCE}]", "unset All must reach ARM as true"
+        return
     if kind == "bool" and control["type"] == "Microsoft.Common.CheckBox":
         assert default is parameter.get("defaultValue"), f"{name}: checkbox default differs"
         if name in INDIVIDUAL_STATUSES:
@@ -117,6 +122,10 @@ def check_parameter(name, parameter, control, reference, output):
             reference = f"bool({reference})"
         else:
             assert list(labels.values()) == parameter["allowedValues"], f"{name}: allowed values differ"
+            if name == "IncidentMode":
+                assert labels == {"Direct (Microsoft Sentinel only)": "Direct", "Defender compatible": "AlertBacked"}
+        if name == "EnableIoCEnrichment":
+            assert control["label"] == "Extract entities"
     else:
         assert not options, f"{name}: unexpected allowed values"
         expected_type = {

@@ -19,7 +19,7 @@
         "name": "WorkspaceName",
         "type": "Microsoft.Common.TextBox",
         "label": "Workspace name",
-        "toolTip": "Enter the Microsoft Sentinel workspace name. In AlertBacked mode, the workspace must be in the resource group you deploy into.",
+        "toolTip": "Enter the Microsoft Sentinel workspace name. In Defender compatible mode, the workspace must be in the resource group you deploy into.",
         "constraints": {
           "required": true,
           "regex": "^[A-Za-z0-9][A-Za-z0-9-]{2,61}[A-Za-z0-9]$",
@@ -302,17 +302,17 @@
             "name": "IncidentMode",
             "type": "Microsoft.Common.DropDown",
             "label": "Incident mode",
-            "toolTip": "AlertBacked creates incidents through Microsoft Sentinel analytics rules. Direct creates them in the Import workflow.",
-            "defaultValue": "AlertBacked",
+            "toolTip": "Defender compatible creates incidents through Microsoft Sentinel analytics rules. Direct (Microsoft Sentinel only) creates them in the Import workflow.",
+            "defaultValue": "Defender compatible",
             "constraints": {
               "required": true,
               "allowedValues": [
                 {
-                  "label": "Direct",
+                  "label": "Direct (Microsoft Sentinel only)",
                   "value": "Direct"
                 },
                 {
-                  "label": "AlertBacked",
+                  "label": "Defender compatible",
                   "value": "AlertBacked"
                 }
               ]
@@ -352,39 +352,39 @@
             "name": "ImportOpen",
             "type": "Microsoft.Common.CheckBox",
             "label": "Open",
-            "toolTip": "Alarms that are open. This is the default.",
-            "visible": "[not(steps('incidentSync').ImportAllStatuses)]",
+            "toolTip": "Alarms that are open. Open is selected when you clear All.",
+            "visible": "[not(coalesce(steps('incidentSync').ImportAllStatuses, bool('true')))]",
             "defaultValue": true
           },
           {
             "name": "ImportOnHold",
             "type": "Microsoft.Common.CheckBox",
             "label": "On hold",
-            "toolTip": "Alarms being worked: investigating, pending info, legal review, vendor assessment. In AlertBacked mode they open incidents too.",
-            "visible": "[not(steps('incidentSync').ImportAllStatuses)]",
+            "toolTip": "Alarms being worked: investigating, pending info, legal review, vendor assessment. In Defender compatible mode they open incidents too.",
+            "visible": "[not(coalesce(steps('incidentSync').ImportAllStatuses, bool('true')))]",
             "defaultValue": false
           },
           {
             "name": "ImportClosed",
             "type": "Microsoft.Common.CheckBox",
             "label": "Closed",
-            "toolTip": "Alarms that are done: resolved, false positive, duplicate, processed internally, mitigated, not applicable. In AlertBacked mode, they go to SOCRadar_Alarms_CL without creating incidents. In Direct mode, they create already-closed incidents.",
-            "visible": "[not(steps('incidentSync').ImportAllStatuses)]",
+            "toolTip": "Alarms that are done: resolved, false positive, duplicate, processed internally, mitigated, not applicable. Defender compatible stores them in SOCRadar_Alarms_CL without opening incidents, while Direct (Microsoft Sentinel only) creates already-closed incidents.",
+            "visible": "[not(coalesce(steps('incidentSync').ImportAllStatuses, bool('true')))]",
             "defaultValue": false
           },
           {
             "name": "ImportAllStatuses",
             "type": "Microsoft.Common.CheckBox",
             "label": "All",
-            "toolTip": "Import every alarm status. In AlertBacked mode, Open and On hold alarms can open incidents.",
-            "defaultValue": false
+            "toolTip": "Import every alarm status. In Defender compatible mode, Open and On hold alarms can open incidents.",
+            "defaultValue": true
           },
           {
             "name": "statusSelectionCheck",
             "type": "Microsoft.Common.TextBox",
             "label": "Select at least one alarm status above.",
             "toolTip": "Select at least one alarm status above.",
-            "visible": "[and(not(coalesce(steps('incidentSync').ImportOpen, bool('true'))), not(steps('incidentSync').ImportOnHold), not(steps('incidentSync').ImportClosed), not(steps('incidentSync').ImportAllStatuses))]",
+            "visible": "[and(not(coalesce(steps('incidentSync').ImportOpen, bool('true'))), not(steps('incidentSync').ImportOnHold), not(steps('incidentSync').ImportClosed), not(coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))))]",
             "constraints": {
               "required": true,
               "regex": "^$",
@@ -415,7 +415,7 @@
             "name": "SentinelRoleLevel",
             "type": "Microsoft.Common.DropDown",
             "label": "Microsoft Sentinel role",
-            "toolTip": "Choose the workflow role. Responder is sufficient for incident operations. IOC enrichment needs Contributor for Import.",
+            "toolTip": "Choose the workflow role. Responder is sufficient for incident operations. Extract entities assigns Contributor to Import.",
             "defaultValue": "Responder",
             "constraints": {
               "required": true,
@@ -449,7 +449,7 @@
             "name": "EnableAlarmsTable",
             "type": "Microsoft.Common.DropDown",
             "label": "Enable alarms table",
-            "toolTip": "Store alarms in Log Analytics. AlertBacked mode always creates the alarms table.",
+            "toolTip": "Store alarms in Log Analytics. Defender compatible mode always creates the alarms table.",
             "defaultValue": "Yes",
             "constraints": {
               "required": true,
@@ -520,8 +520,8 @@
           {
             "name": "EnableIoCEnrichment",
             "type": "Microsoft.Common.DropDown",
-            "label": "Enable IOC enrichment",
-            "toolTip": "Attach IP, domain and URL entities to incidents. Import needs Microsoft Sentinel Contributor.",
+            "label": "Extract entities",
+            "toolTip": "In Direct (Microsoft Sentinel only), add IP, domain and URL entities to incidents through bookmarks. Import needs Microsoft Sentinel Contributor. Defender compatible analytics rules map entities automatically.",
             "defaultValue": "Yes",
             "constraints": {
               "required": true,
@@ -541,7 +541,7 @@
             "name": "EnableCredentialRule",
             "type": "Microsoft.Common.DropDown",
             "label": "Enable credential rule",
-            "toolTip": "In AlertBacked mode, create incidents for credential and botnet alarms.",
+            "toolTip": "In Defender compatible mode, create incidents for credential and botnet alarms.",
             "defaultValue": "Yes",
             "constraints": {
               "required": true,
@@ -561,7 +561,7 @@
             "name": "DeploySampleAutomationRules",
             "type": "Microsoft.Common.DropDown",
             "label": "Deploy sample automation rules",
-            "toolTip": "In AlertBacked mode, deploy two example rules for phishing and suspicious domain incidents.",
+            "toolTip": "In Defender compatible mode, deploy two example rules for phishing and suspicious domain incidents.",
             "defaultValue": "No",
             "constraints": {
               "required": true,
@@ -592,10 +592,10 @@
       "PollingIntervalMinutes": "[int(steps('schedule').PollingIntervalMinutes)]",
       "InitialLookbackMinutes": "[int(steps('schedule').InitialLookbackMinutes)]",
       "IncidentMode": "[steps('incidentSync').IncidentMode]",
-      "ImportOpen": "[if(steps('incidentSync').ImportAllStatuses, bool('false'), coalesce(steps('incidentSync').ImportOpen, bool('true')))]",
-      "ImportOnHold": "[if(steps('incidentSync').ImportAllStatuses, bool('false'), coalesce(steps('incidentSync').ImportOnHold, bool('false')))]",
-      "ImportClosed": "[if(steps('incidentSync').ImportAllStatuses, bool('false'), coalesce(steps('incidentSync').ImportClosed, bool('false')))]",
-      "ImportAllStatuses": "[steps('incidentSync').ImportAllStatuses]",
+      "ImportOpen": "[if(coalesce(steps('incidentSync').ImportAllStatuses, bool('true')), bool('false'), coalesce(steps('incidentSync').ImportOpen, bool('true')))]",
+      "ImportOnHold": "[if(coalesce(steps('incidentSync').ImportAllStatuses, bool('true')), bool('false'), coalesce(steps('incidentSync').ImportOnHold, bool('false')))]",
+      "ImportClosed": "[if(coalesce(steps('incidentSync').ImportAllStatuses, bool('true')), bool('false'), coalesce(steps('incidentSync').ImportClosed, bool('false')))]",
+      "ImportAllStatuses": "[coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))]",
       "SyncSeverity": "[bool(steps('incidentSync').SyncSeverity)]",
       "SentinelRoleLevel": "[steps('incidentSync').SentinelRoleLevel]",
       "EnableAlarmsTable": "[bool(steps('features').EnableAlarmsTable)]",

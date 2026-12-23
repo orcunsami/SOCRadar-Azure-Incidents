@@ -144,12 +144,17 @@ if known_mutations != 182:
 FORM = os.path.join(REPO, "createUiDefinition.json")
 OPEN_TERM = "not(coalesce(steps('incidentSync').ImportOpen, bool('true')))"
 HOLD_TERM = "not(steps('incidentSync').ImportOnHold)"
+ALL_REFERENCE = "steps('incidentSync').ImportAllStatuses"
+ALL_TERM = f"coalesce({ALL_REFERENCE}, bool('true'))"
 FORM_MUTATIONS = [
     ("form: bare and operator in a visible expression", f"{OPEN_TERM}, {HOLD_TERM}", f"{OPEN_TERM} and {HOLD_TERM}"),
     ("form: garbled visible expression", f"[and({OPEN_TERM}", f"[@@and({OPEN_TERM}"),
     ("form: unset Open fails to use its default", OPEN_TERM, OPEN_TERM.replace("'true'", "'false'")),
-    ("form: blocker watches the wrong checkbox", "not(steps('incidentSync').ImportAllStatuses))]", "not(steps('incidentSync').ImportClosed))]"),
+    ("form: blocker watches the wrong checkbox", f"not({ALL_TERM}))]", "not(steps('incidentSync').ImportClosed))]"),
     ("form: blocker always visible", f'"visible": "[and({OPEN_TERM}', f'"visible": "[or(true(), {OPEN_TERM}'),
+    ("form: unset All exposes individual checkboxes", f'"visible": "[not({ALL_TERM})]"', f'"visible": "[not({ALL_REFERENCE})]"'),
+    ("form: unset All fails to suppress individual outputs", f'"ImportOpen": "[if({ALL_TERM},', f'"ImportOpen": "[if({ALL_REFERENCE},'),
+    ("form: All output loses its default", f'"ImportAllStatuses": "[{ALL_TERM}]"', f'"ImportAllStatuses": "[{ALL_REFERENCE}]"'),
 ]
 for label, old, new in FORM_MUTATIONS:
     text = open(FORM, encoding="ascii").read()

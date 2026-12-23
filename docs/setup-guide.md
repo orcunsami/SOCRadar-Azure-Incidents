@@ -15,7 +15,7 @@ Order: get your SOCRadar API key and Company ID (1), deploy (2), check the deplo
 | **Company ID** | Azure deployment form | SOCRadar platform, the number after `/company/` in the API reference examples | 1.2 |
 
 On the resource group, you need either Owner or both Contributor and User Access Administrator. The deployment creates resources and role assignments.
-The deployment takes about 1-2 minutes. In a new workspace with the default minute polling and open alarms, the first rows appear about 10 minutes after you select Create. The first incidents appear about 30 to 40 minutes after Create.
+The deployment takes about 1-2 minutes. In a new workspace with default minute polling, when open alarms are available, the first rows appear about 10 minutes after you select Create. The first incidents appear about 30 to 40 minutes after Create.
 
 ## 1.0 SOCRadar platform: API Management
 
@@ -62,11 +62,11 @@ Check the subscription. Leave every field you are not told to change. The screen
 
     ![Scheduling](images/2-1-scheduling.jpg)
 
-    - **Incidents and Sync**: keep **Incident mode** at **AlertBacked** for the Defender flow in this guide. The workspace must be in the deployment resource group. In **Direct** mode, **Workspace resource group (optional)** appears below **Incident mode**. Select at least one of **Open**, **On hold**, **Closed** and **All**. **Open** is selected by default. Selecting **All** hides the individual status checkboxes until you clear it. Import includes all severities. In AlertBacked mode, **All** opens incidents for Open and On hold alarms and stores Closed alarms in the alarms table. **Sync severity** defaults to **Yes** and only raises the SOCRadar severity.
+    - **Incidents and Sync**: keep **Incident mode** at **Defender compatible (IncidentMode=AlertBacked)** for the Defender flow in this guide. The workspace must be in the deployment resource group. In **Direct (Microsoft Sentinel only)**, **Workspace resource group (optional)** appears below **Incident mode**. The portal form defaults to **All**. The ARM template parameter defaults select **Open** only. Clear **All** to see the individual choices, with **Open** selected. Select at least one status. Import includes all severities. Defender compatible stores imported closed alarms in the alarms table without opening incidents, while Direct creates already-closed incidents. **Sync severity** defaults to **Yes** and only raises the SOCRadar severity.
 
     ![Incidents and Sync](images/2-1-incidents-sync.jpg)
 
-14. Select **Additional features**, review the defaults, then select **Review + create** and **Create**. Takes 1-2 minutes.
+14. Select **Additional features** and review the defaults. **Extract entities** adds IP, domain and URL entities to Direct incidents through bookmarks. Defender compatible analytics rules map entities automatically. Select **Review + create** and **Create**. Takes 1-2 minutes.
 
 ![Review + create](images/2-1-review.jpg)
 
@@ -179,7 +179,7 @@ If the list opens with a **Priority score** filter of 15 to 100, the SOCRadar ca
 1. Open **SOCRadar-Alarm-Import**. Record its current **Recurrence** settings in **Logic app designer** and its enabled state. Under **Development Tools** > **Versions**, note the version you want to compare. Previous versions open in read-only mode. [View previous workflow versions](https://learn.microsoft.com/en-us/azure/logic-apps/manage-logic-apps-with-azure-portal?tabs=consumption#view-previous-versions).
 2. Record the query, interval and lookback for any customized SOCRadar analytics rule. See [check an analytics rule's schedule](#71-check-an-analytics-rules-schedule).
 3. Before deploying, disable **SOCRadar-Alarm-Import** and wait until the last imported open alarms have incidents, usually 20 to 30 minutes; the deployment enables it again. If you skip this, a waiting alarm can get two incidents.
-4. Deploy to the same resource group and workspace. **Incident mode** defaults to **AlertBacked** on redeployment, including for a previous Direct installation. Select **Direct** to keep that mode. If your previous deployment used `ImportAllStatuses=true`, select **All** again. After redeployment, On hold alarms can also open incidents in AlertBacked mode. Under **Import schedule**, **Keep the current schedule (recommended)** preserves supported daily schedules and uses **Polling interval (minutes)** otherwise. Choose **Every few minutes** for minute polling or choose a daily hour and set **Import time zone**. For a custom Recurrence, set `minutes` or `startTime` to fix the minute of the hour. Azure chooses the minute when both are omitted and may change it on redeployment.
+4. Deploy to the same resource group and workspace. **Incident mode** defaults to **Defender compatible** on redeployment, including for a previous Direct installation. Select **Direct (Microsoft Sentinel only)** to keep that mode. Clear **All** and reselect your previous statuses if you used a narrower filter. After redeployment, On hold alarms can also open incidents in AlertBacked mode. Under **Import schedule**, **Keep the current schedule (recommended)** preserves supported daily schedules and uses **Polling interval (minutes)** otherwise. Choose **Every few minutes** for minute polling or choose a daily hour and set **Import time zone**. For a custom Recurrence, set `minutes` or `startTime` to fix the minute of the hour. Azure chooses the minute when both are omitted and may change it on redeployment.
 5. After deploying, compare the recurrence, enabled state and analytics rule settings with your notes. Redeployment re-enables the Logic Apps, and returns analytics rule timing, query and state, and Sync, to the template values.
 6. Without a checkpoint, daily Import looks back at least 1515 minutes. AlertBacked Import handles up to 16 new alarms per run with daily scheduling or the default five-minute polling interval. Other minute intervals use a different cap.
 7. Existing alarm rows keep their original fields. New imports store the fields returned by the API and leave `ContentRemovedKeys` empty. Old rows retain the data collected by the previous deployment. See [What the alarm table keeps](../README.md#what-the-alarm-table-keeps).
