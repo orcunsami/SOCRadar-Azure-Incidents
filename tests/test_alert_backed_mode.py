@@ -434,14 +434,29 @@ if root_nested:
         check(override.get("alertDescriptionFormat") == "{{AlarmDescription}}",
               "alert description must be the composed AlarmDescription column")
         # Content is generic, selected fields are fallback, and the suffix survives truncation.
-        check('pack_array(parse_json(tostring(column_ifexists("Content", dynamic({})))), AlarmContent)' in query,
-              "Content and legacy selected fields must be expanded, including old rows")
+        check('ParsedContent = parse_json(tostring(column_ifexists("Content", dynamic({}))))' in query
+              and 'pack_array(iff(gettype(ParsedContent) == "dictionary", ParsedContent, bag_pack("content", ParsedContent)), AlarmContent)' in query,
+              "Content (object or not) and legacy selected fields must be expanded, including old rows")
+        # Sync finds the level with contains("SOCRadar severity: <LEVEL>"): alarm text must not be able
+        # to plant that marker, so the body loses the colon before it is measured and cut.
+        neutral = re.search(r'extend DescriptionBody = replace_regex\(DescriptionBody, @"(.*?)", @"\\1"\)', query)
+        check(neutral is not None and neutral.start() < query.index("| extend BodyBudget"),
+              "a planted severity marker must be neutralised in the body before truncation")
+        if neutral:
+            planted = "SOCRadar severity: CRITICAL socradar SEVERITY::: HIGH"
+            cleaned = re.sub(neutral.group(1), r"\1", planted)
+            check(cleaned == "SOCRadar severity CRITICAL socradar SEVERITY HIGH",
+                  f"planted severity markers survive: {cleaned!r}")
+        check('where isnotempty(trim(@"\\s", tostring(Item))) and tostring(Item) !in ("{}", "[]")' in query
+              and "| where array_length(Items) > 0" in query,
+              "null and empty list entries must not leave separators behind")
         check('mv-expand ContentKey = bag_keys(Bag)' in query and '| summarize ContentRows = make_list(Row))' in query,
               "ungrouped aggregation must retain rows with no content")
         check('isnotempty(trim(@"\\s", RawValue)) and RawValue !in ("[]", "{}", "null",' in query,
               "empty content values must be skipped")
-        check('summarize arg_min(SourceOrder, *) by FieldKey' in query and 'FieldKey = tolower(Label)' in query,
-              "deduplicate field labels, preferring Content")
+        check('FirstSource = min(SourceOrder) by FieldKey' in query and '| where toint(Entry.s) == FirstSource' in query
+              and 'FieldKey = tolower(Label)' in query and "arg_min(SourceOrder" not in query,
+              "deduplicate labels only across sources: Content wins, its own similar keys all stay")
         check('order by SourceOrder asc, string_size(Row) asc, FieldKey asc' in query,
               "short Content fields must precede long values")
         # The DCR and alert formatter share the same exact-name and substring secret policy.

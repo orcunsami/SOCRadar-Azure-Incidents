@@ -2,6 +2,7 @@
 """Read-only KQL checks on a test Log Analytics workspace.
 
 Run: python3 tests/test_incident_content_kql.py [test-workspace-customer-id]
+Needs `az login` and a test workspace, so CI does not run it; the static checks are in test_alert_backed_mode.py.
 Only synthetic descriptions and live aggregate counts leave the query engine.
 """
 import json
@@ -34,7 +35,7 @@ def main(workspace):
     assert queries == rules(IMPORT)
     assert all(len(kql) < 10000 for kql in queries)
     other = next(kql for kql in queries if '| where AlarmCategory == "Other"' in kql)
-    block = other[other.index("| mv-apply with_itemindex=SourceOrder"):other.index("| project ")]
+    block = other[other.index("\n", other.index("| extend AlarmContent = pack('")) + 1:other.index("| project ")]
     fixture = r'''datatable(AlarmId:string, Content:dynamic, AlarmText:string, AlarmContent:dynamic)
 [
  "card", dynamic({"bank":"Example Bank","bin_number":"411111","card_number":"4111111111111111","country":"TR","discover_date":"2026-12-23","expiration_date":"12/30","content_preview":"line 1\nline 2","asset":"primary","nullable":null,"empty":""}), "detail 1\ndetail 2", dynamic({"Asset":"fallback","Tags":["fraud","stolen","card"]}),
