@@ -342,31 +342,9 @@ def main():
     compare("Log_Audit_Event body", request_body(root_import, "Log_Audit_Event"),
             request_body(mod_import, "Log_Audit_Event"))
 
-    # Redaction: every data collection rule in root and the standalone infrastructure
-    # playbooks must keep the pack() allow-list. IOC-Enrichment and Workbook have no
-    # DCR and are not part of this sweep.
-    for label, path in (("root", ROOT), ("alarms infrastructure", ALARMS_INFRA), ("audit infrastructure", AUDIT_INFRA)):
-        for kql in transforms(load(path)):
-            if not kql or "pack(" not in kql:
-                failures.append(f"transformKql in {label}: missing the pack() allow-list (value: {str(kql)[:60]})")
-        # Alarms keep every field: the Content and AlarmDetails columns carry what the pack
-        # leaves out, and only keys named as secrets are removed, never by searching text.
-        for kql in transforms(load(path)):
-            if not kql or "AlarmPayload" not in kql:
-                continue
-            for needle in ("_cc = bag_remove_keys(_c, _n)", "AlarmDetails = bag_remove_keys(", "ContentRemovedKeys =", "Content = _cc", "ContentTruncated ="):
-                if needle not in kql:
-                    failures.append(f"transformKql in {label}: missing '{needle}'")
-            if "matches regex" in kql or re.search(r"(?:Title|AlarmText|IoC\w+)\s*=\s*iff", kql):
-                failures.append(f"transformKql in {label}: free text must not be searched or blanked")
-            # A dynamic column assigned through iff/case/iif came back null in the live DCR (22 Dec 2026:
-            # Content null in 16/16 rows). Assign dynamic columns unconditionally.
-            for col in ("Content", "AlarmDetails", "ContentRemovedKeys", "AlarmPayload"):
-                if re.search(r"extend " + col + r" = (?:iff|iif|case)\(", kql):
-                    failures.append(f"transformKql in {label}: {col} (dynamic) must not be assigned through iff/case")
-            for fn in ("replace_regex(", "set_difference(", "bag_keys("):
-                if fn in kql:
-                    failures.append(f"transformKql in {label}: {fn[:-1]} is rejected by the live DCR")
+    # Each shipped DCR has the same transform in both deployment paths.
+    compare("Alarms and audit DCR transforms", sorted(transforms(root)),
+            sorted([*transforms(load(ALARMS_INFRA)), *transforms(load(AUDIT_INFRA))]))
 
     # An existing workspace must never be rewritten by the deployment. A workspace resource
     # in a template is a create-or-update, so an ungated one PUTs sku=PerGB2018 over the

@@ -2,10 +2,12 @@
 """Read-only KQL checks on a test Log Analytics workspace.
 
 Run: python3 tests/test_incident_content_kql.py [test-workspace-customer-id]
+Set INCIDENT_CONTENT_SYNTHETIC_ONLY=1 to run without reading alarm rows.
 Needs `az login` and a test workspace, so CI does not run it; the static checks are in test_alert_backed_mode.py.
 Only synthetic descriptions and live aggregate counts leave the query engine.
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -34,6 +36,52 @@ def rules(path, all_statuses=False):
                 for rule in all_rules(json.load(handle))]
 
 
+def verify_ingestion(workspace, ruleset):
+    with open(ROOT, encoding="ascii") as handle:
+        template = json.load(handle)
+    transforms = {
+        r["name"]: r["properties"]["dataFlows"][0]["transformKql"]
+        for r in template["resources"] if r["type"] == "Microsoft.Insights/dataCollectionRules"
+    }
+    alarms = next(kql for name, kql in transforms.items() if "AlarmsDcrName" in name)
+    audit = next(kql for name, kql in transforms.items() if "AuditDcrName" in name)
+    raw = {
+        "content": {
+            "password": "sample-pass",
+            "email": "sample@example.invalid",
+            "credential_details": {"user": "synthetic-user", "password": "sample-nested-pass"},
+            "source_full_content": "sample-source", "matched_fragment": "sample-fragment",
+            "secret_match_text": "sample-match", "outer": {"api_key": "sample-key", "token": "sample-token"},
+            "phishing_domain": "nested.example.invalid",
+        },
+        "alarm_text": "synthetic details", "unknown_top_key": ["future", 3],
+        "phishing_domain": "conflict.example.invalid",
+    }
+    payload = json.dumps(raw)
+    source = f"let source=datatable(AlarmPayload:dynamic, AlarmText:string)[dynamic({payload}), \"synthetic details\"]"
+    rows = query(workspace, source + ";\n" + alarms
+                 + " | project Content, AlarmDetails, AlarmPayload, AlarmText, ContentRemovedKeys, flag=iff(ContentTruncated, 1, 0)")
+    assert len(rows) == 1
+    for key, expected in (("Content", raw["content"]), ("AlarmDetails", raw), ("AlarmPayload", raw), ("ContentRemovedKeys", [])):
+        actual = rows[0][key]
+        assert (json.loads(actual) if isinstance(actual, str) else actual) == expected, key
+    assert rows[0]["AlarmText"] == raw["alarm_text"] and int(rows[0]["flag"]) == 0
+    long = query(workspace, source + ' | extend AlarmText = strcat_array(repeat("a",65001),"");\n'
+                 + alarms + " | project size=strlen(AlarmText), flag=iff(ContentTruncated, 1, 0)")
+    assert len(long) == 1 and (int(long[0]["size"]), int(long[0]["flag"])) == (65001, 1), "raw text and size flag"
+    audit_source = f"let source=datatable(FullAlarmJson:dynamic)[dynamic({payload})];\n"
+    audit_row = query(workspace, audit_source + audit + " | project FullAlarmJson")[0]["FullAlarmJson"]
+    assert (json.loads(audit_row) if isinstance(audit_row, str) else audit_row) == raw
+    # The rule adapter must take the new nested field and fall back for an older row.
+    phishing = next(q for q in ruleset if '| where AlarmCategory == "Phishing"' in q)
+    adapter = next(line for line in phishing.splitlines() if "| extend AlarmFields" in line)
+    legacy = json.dumps({"phishing_domain": "legacy.example.invalid"})
+    lookups = f"datatable(id:int, AlarmPayload:dynamic)[1,dynamic({payload}),2,dynamic({legacy})]\n"
+    rows = query(workspace, lookups + adapter + " | order by id asc | project domain=tostring(AlarmFields.phishing_domain)")
+    assert [row["domain"] for row in rows] == ["nested.example.invalid", "legacy.example.invalid"]
+    print("Synthetic alarms/audit pass-through, size flag, and both payload generations passed.")
+
+
 def main(workspace):
     queries = rules(ROOT)
     assert queries == rules(IMPORT)
@@ -48,7 +96,7 @@ def main(workspace):
  "card", dynamic({"bank":"Example Bank","bin_number":"411111","card_number":"4111111111111111","country":"TR","discover_date":"2026-12-23","expiration_date":"12/30","content_preview":"line 1\nx\nline 3","asset":"primary","nullable":null,"empty":""}), "detail 1\r\nx\r\n\r\ndetail 3", dynamic({"Asset":"fallback","Tags":["fraud","stolen","card"]}),
  "empty", dynamic({}), "", dynamic({}),
  "null", dynamic(null), "detail", dynamic({"Asset":"legacy"}),
- "nested", dynamic({"outer":{"password":"fake-secret"},"other":[{"AUTH_TOKEN":"fake-token"}],"api":{"api_key":"fake-api"},"private":{"private_key":"fake-private"},"exact":{"email":"fake-email"},"allowed":{"token":"visible","emails":"visible"},"escaped":{"a\"password":"fake-escaped"},"safe":"password reset"}), "detail", dynamic({}),
+ "nested", dynamic({"password":"sample-pass","email":"sample@example.invalid","credential_details":{"username":"sample-user","password":"sample-nested-pass"},"outer":{"password":"fake-secret"},"other":[{"AUTH_TOKEN":"fake-token"}],"api":{"api_key":"fake-api","token":"sample-token"},"private":{"private_key":"fake-private"},"exact":{"email":"fake-email"},"allowed":{"token":"visible","emails":"visible"},"escaped":{"a\"password":"fake-escaped"},"safe":"password reset","string_null":"null","string_array":"[]","string_object":"{}"}), "detail", dynamic({}),
  "structures", dynamic({"list":["a,b","he said \"yes\"","{x}\nnext"],"object":{"a":"a,b \"quote\" {x}\nnext","b":"end"},"objects":[{"x":"one","y":"two"},{"z":"three"}],"deep":{"nested":{"items":[1,2]}}}), "detail", dynamic({}),
  "fake", dynamic({"note":"socradar SEVERITY:: CRITICAL","SOCRadar_severity":"CRITICAL"}), "SOCRadar severity: CRITICAL", dynamic({}),
  "same-keys", dynamic({"same_key":"one","same key":"two","Same_Key":"three"}), "detail", dynamic({"Same Key":"fallback"}),
@@ -86,12 +134,15 @@ def main(workspace):
                  "country: TR", "discover date: 2026-12-23", "expiration date: 12/30",
                  "content preview: line 1  \nx  \nline 3", "Details:  \ndetail 1  \nx\n\ndetail 3", "asset: primary", "Tags: fraud, stolen, card"):
         assert line in card, line
-    assert "fallback" not in card and "nullable:" not in card and "empty:" not in card
+    assert "fallback" not in card and "nullable: null" in card and "empty:" in card
     assert "Content:" not in descriptions["empty"]
     assert "Asset: legacy" in descriptions["null"]
     nested = descriptions["nested"]
-    assert nested.count("(see Content in SOCRadar_Alarms_CL)") == 6
-    assert all(secret not in nested for secret in ("fake-secret", "fake-token", "fake-escaped", "fake-api", "fake-private", "fake-email"))
+    assert "(see Content in SOCRadar_Alarms_CL)" not in nested
+    for value in ("password: sample-pass", "email: sample@example.invalid", "sample-user", "sample-nested-pass",
+                  "fake-secret", "fake-token", "fake-escaped", "fake-api", "fake-private", "fake-email",
+                  "sample-token", "string null: null", "string array: []", "string object: {}"):
+        assert value in nested, value
     assert "safe: password reset" in nested and "allowed: emails: visible; token: visible" in nested
     structures = descriptions["structures"]
     assert 'list: a,b, he said "yes", {x}  \nnext' in structures
@@ -106,8 +157,8 @@ def main(workspace):
         assert line in same_lines, line
     assert "fallback" not in same
     holes = [line.rstrip(" ") for line in descriptions["holes"].splitlines()]
-    assert "a: b" in holes and not any(line.startswith("gone:") for line in holes), holes
-    for alarm, line in (("array-content", "content: first"), ("text-content", "content: plain words"),
+    assert "a: null / b / {} /" in holes and "gone: null / {}" in holes, holes
+    for alarm, line in (("array-content", "content: first / null / {}"), ("text-content", "content: plain words"),
                         ("number-content", "content: 5")):
         assert line in [item.rstrip(" ") for item in descriptions[alarm].splitlines()], alarm
     for alarm in ("long", "long-details"):
@@ -119,6 +170,9 @@ def main(workspace):
                    + "| project AlarmDescription")
     assert len(legacy) == 1 and legacy[0]["AlarmDescription"] == descriptions["null"]
     print(f"Synthetic: {len(descriptions) + 1}/{len(descriptions) + 1}; marker/link/byte/content and line checks passed.")
+    verify_ingestion(workspace, queries)
+    if os.environ.get("INCIDENT_CONTENT_SYNTHETIC_ONLY") == "1":
+        return
 
     # Sample at most 149 distinct alarms so the production take limit cannot hide an input.
     # Test each complete classifier and description tail, bypassing only scheduling/dedup filters.

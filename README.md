@@ -375,23 +375,17 @@ environments that deploy the pieces separately -- see [below](#deploying-playboo
 
 ## What the alarm table keeps
 
-`SOCRadar_Alarms_CL` keeps the alarm in four dynamic columns and a truncation flag:
+`SOCRadar_Alarms_CL` stores every field that the SOCRadar API returns. Which fields the API returns depends on permissions set in SOCRadar. Limit access to the workspace accordingly.
 
 | Column | Holds |
 |---|---|
-| `AlarmPayload` | The fields the rules read (unchanged) |
-| `Content` | The alarm `content` object, without the keys named below |
-| `AlarmDetails` | Every other alarm field: history, notes, response, assignees, extra, the untruncated related entities and assets, and any field SOCRadar adds later |
-| `ContentRemovedKeys` | The names of the top-level `content` keys that were removed (at most 16 per alarm) |
-| `ContentTruncated` | Whether Content, AlarmDetails or AlarmPayload exceeds the 64 KB field limit |
+| `AlarmPayload` | The full alarm object returned by the API |
+| `Content` | The original `content` value |
+| `AlarmDetails` | The full alarm object, including history, notes, response, assignees, and related entities and assets |
+| `AlarmText` | The original `alarm_text` value |
+| `ContentRemovedKeys` | Empty for new rows. Kept for existing workspace schemas and historical rows |
+| `ContentTruncated` | Flags alarm fields over the 64 KB field limit |
 
-Only keys named `password`, `credential_details`, `source_full_content`, `matched_fragment`,
-`secret_match_text` and `email` leave `Content`, in any letter case (`Password`, `EMAIL`). Title,
-AlarmText, AlarmPayload and the IoC columns are never emptied. A top-level `content` key whose
-name contains `password`, `passwd`, `pwd`, `api_key`, `apikey`, `private_key`, `auth_token`,
-`bearer_token` or `access_key`, in any letter case, leaves `Content` by name and is listed in
-`ContentRemovedKeys`. A key like that nested deeper stays in `Content` (the transform cannot
-rewrite values) and is not listed.
 Text that looks like a date inside a dynamic column (`Content`, `AlarmDetails`, `AlarmPayload`)
 comes back in ISO 8601 form, for example `2026-12-22T10:00:00.0000000Z`.
 `ContentTruncated` is true when a value is over the 64 KB field limit.
@@ -400,7 +394,7 @@ Alarms imported before an upgrade have empty `Content` and `AlarmDetails`.
 ```kusto
 SOCRadar_Alarms_CL
 | where TimeGenerated > ago(1d)
-| project AlarmId, Title, Notes = AlarmDetails.notes, History = AlarmDetails.history, Description = Content.description, ContentRemovedKeys
+| project AlarmId, Title, Notes = AlarmDetails.notes, History = AlarmDetails.history, Description = Content.description, ContentTruncated
 ```
 
 ## Incident Labels
@@ -541,7 +535,7 @@ Notes from deploying these on a live workspace:
 - To branch on a specific rule, use the rule id (`IncidentRelatedAnalyticRuleIds`) as the first sample does:
   one rule is one alarm type.
 
-The credential rule shows available Content fields. Named secrets removed at ingestion and objects with nested keys matching the Content secret policy are withheld from the alert.
+Incident descriptions display the Content fields the API returns, including nested values, within the 5000-byte description limit.
 
 ### Microsoft Defender portal
 
@@ -621,11 +615,11 @@ What is different in `AlertBacked`:
   dependency.
 - Incident title `[SOCRadar] #<id> - <title>`; severity mapped as in Direct mode (CRITICAL/HIGH ->
   High, MEDIUM -> Medium, everything else -> Low); label `SOCRadar` only. The description is a
-  report of plain "Field: value" lines. Content comes from the non-empty fields of
+  report of plain "Field: value" lines. Content comes from the fields of
   SOCRadar_Alarms_CL.Content, followed by selected alarm fields without duplicates. Shorter
   fields come first within each group. Lists use commas, object fields use semicolons, and
   object lists use slashes. Values deeper than one object level retain JSON when needed.
-  Nested keys use the same secret policy as Content ingestion. Line breaks are preserved. The 5000-byte
+  Line breaks are preserved. The 5000-byte
   budget reserves a `SOCRadar severity: <LEVEL>`
   line, then the link to the alarm. These incidents carry no `SOCRadar-Severity-*` label, so Sync
   reads the level from that line and severity write-back behaves as in Direct mode; editing the

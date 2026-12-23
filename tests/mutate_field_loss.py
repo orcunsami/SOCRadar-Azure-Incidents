@@ -14,7 +14,9 @@ import sys
 import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FILES = ["azuredeploy.json", "Playbooks/SOCRadar-Alarms-Infrastructure/azuredeploy.json"]
+ALARM_FILES = ["azuredeploy.json", "Playbooks/SOCRadar-Alarms-Infrastructure/azuredeploy.json"]
+OTHER_FILES = ["Playbooks/SOCRadar-Alarm-Import/azuredeploy.json", "Playbooks/SOCRadar-Audit-Infrastructure/azuredeploy.json"]
+FILES = ALARM_FILES + OTHER_FILES
 TEST = os.path.join(REPO, "tests", "test_alarm_field_loss.py")
 
 
@@ -37,33 +39,23 @@ def drop_column(name):
     return mutate
 
 
+CONTENT = "Content = AlarmPayload['content']"
 MUTATIONS = {
-    "e-mail in the Title blanks the Title": kql_edit(" | extend AlarmPayload = pack(", " | extend Title = iff(tostring(AlarmPayload['alarm_text']) matches regex '@', '', Title) | extend AlarmPayload = pack("),
-    "free text is searched": kql_edit("| project-away _c", "| where AlarmText !contains 'password' | project-away _c"),
-    "alarm_text inside AlarmPayload cut to 1000 characters": kql_edit("'alarm_text', AlarmPayload['alarm_text']", "'alarm_text', substring(tostring(AlarmPayload['alarm_text']), 0, 1000)"),
-    "AlarmText cut to 1000 characters": kql_edit("| project-away _c", "| extend AlarmText = substring(AlarmText, 0, 1000) | project-away _c"),
-    "new top-level fields dropped (allow-list)": kql_edit("parse_json('[\"content\",\"alarm_id\"", "parse_json('[\"content\",\"history\",\"alarm_id\""),
-    "related entities no longer reach AlarmDetails": kql_edit("\"tags\"]')", "\"tags\",\"alarm_related_entities\"]')"),
-    "email stays in Content": kql_edit("|secret_match_text|email)", "|secret_match_text)"),
-    "matched_fragment stays in Content": kql_edit("|matched_fragment", ""),
-    "credential_details stays in Content": kql_edit("|credential_details", ""),
-    "password word dropped from the detector": kql_edit("(?:password|passwd", "(?:passwd"),
-    "private_key dropped from the detector": kql_edit("|private_key|", "|"),
-    "access_key dropped from the detector": kql_edit("|access_key)", ")"),
-    "detector is case sensitive": kql_edit("@'(?i)", "@'"),
-    "detector removed": kql_edit("password|passwd|pwd", "zzz|zzz2"),
-    "detector too broad (secret)": kql_edit("password|passwd|pwd", "password|passwd|pwd|secret"),
-    "detector matches values": kql_edit("email)\"\\s*:'", "email)\"'"),
-    "nested names listed as removed": kql_edit("iff(isnotnull(_c[tostring(_n[0])])", "iff(isnotnull(_n[0])"),
-    "first removed key not listed": kql_edit("pack_array(tostring(_n[0]))", "parse_json('[]')"),
-    "top-level secret-like key stays in Content": kql_edit("extend Content = _cc", "extend Content = _c"),
-    "Content blanked through a conditional": kql_edit("extend Content = _cc", "extend Content = iff(array_length(_n) > 0, parse_json('{}'), _cc)"),
-    "Content blanked through case": kql_edit("extend Content = _cc", "extend Content = case(array_length(_n) > 0, parse_json('{}'), _cc)"),
-    "regex masking introduced": kql_edit("extend Content = _cc", "extend Content = parse_json(replace_regex(tostring(_cc), @'x', @'y'))"),
+    f"Content drops {key}": kql_edit(CONTENT, CONTENT.replace(
+        "AlarmPayload['content']", f"bag_remove_keys(AlarmPayload['content'], dynamic([{key!r}]))"
+    ))
+    for key in ("password", "email", "credential_details", "source_full_content", "matched_fragment",
+                "secret_match_text", "$.outer.api_key", "$.outer.token")
+}
+MUTATIONS.update({
+    "free-text AlarmText shortened": kql_edit(" | extend ContentTruncated", " | extend AlarmText = substring(AlarmText, 0, 1000) | extend ContentTruncated"),
+    "title blanked": kql_edit(" | extend ContentTruncated", " | extend Title = '' | extend ContentTruncated"),
+    "new top-level fields dropped": kql_edit("AlarmDetails = AlarmPayload", "AlarmDetails = bag_remove_keys(AlarmPayload, dynamic(['history']))"),
+    "raw payload overwritten": kql_edit(" | extend ContentTruncated", " | extend AlarmPayload = dynamic({}) | extend ContentTruncated"),
     "oversize flag removed": kql_edit("> 64000 or strlen(tostring(AlarmDetails))", "> 640000 or strlen(tostring(AlarmDetails))"),
     "Content column missing": drop_column("Content"),
     "AlarmDetails column missing": drop_column("AlarmDetails"),
-}
+})
 
 blind = []
 for name, mutate in MUTATIONS.items():
@@ -74,13 +66,15 @@ for name, mutate in MUTATIONS.items():
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with open(os.path.join(REPO, rel), encoding="utf-8") as f:
                 t = json.load(f)
-            mutate(t)
+            if rel in ALARM_FILES:
+                mutate(t)
             with open(dest, "w", encoding="utf-8") as f:
                 json.dump(t, f)
         env = dict(os.environ, FIELD_LOSS_REPO=tmp, PYTHONDONTWRITEBYTECODE="1")
-        rc = subprocess.run([sys.executable, TEST], env=env, capture_output=True).returncode
-        print(("caught " if rc else "BLIND  ") + name)
-        if not rc:
+        result = subprocess.run([sys.executable, TEST], env=env, capture_output=True, text=True)
+        caught = result.returncode == 1 and "ALARM FIELD LOSS CHECK FAILED" in result.stdout
+        print(("caught " if caught else "BLIND  ") + name)
+        if not caught:
             blind.append(name)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

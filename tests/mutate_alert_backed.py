@@ -87,13 +87,6 @@ def m_credential_switch_ignored(t):
             r["properties"]["enabled"] = True
 
 
-def m_dcr_drops_a_key(t):
-    for res in t["resources"]:
-        if res["type"] == "Microsoft.Insights/dataCollectionRules" and "AlarmsDcrName" in res["name"]:
-            for flow in res["properties"]["dataFlows"]:
-                flow["transformKql"] = flow["transformKql"].replace(", 'computer_name', AlarmPayload['content']['computer_name']", "")
-
-
 def m_title_uses_entity_column(t):
     r, _ = rule(t)
     r["properties"]["alertDetailsOverride"]["alertDisplayNameFormat"] = r["properties"]["alertDetailsOverride"]["alertDisplayNameFormat"].replace("SuspiciousDomainLabel", "SuspiciousDomain")
@@ -408,7 +401,7 @@ def m_content_capped(t):
 
 def m_content_legacy_only(t):
     r, _ = rule(t)
-    r["properties"]["query"] = r["properties"]["query"].replace('parse_json(tostring(column_ifexists("Content", dynamic({}))))', 'dynamic({})')
+    r["properties"]["query"] = r["properties"]["query"].replace('coalesce(column_ifexists("Content", dynamic({})), dynamic({}))', 'dynamic({})')
 
 
 def m_content_duplicates(t):
@@ -419,11 +412,6 @@ def m_content_duplicates(t):
 def m_content_empty_dropped(t):
     r, _ = rule(t)
     r["properties"]["query"] = r["properties"]["query"].replace('summarize ContentRows = make_list(Row))', 'summarize ContentRows = make_list(Row) by FieldKey)')
-
-
-def m_content_nested_secret(t):
-    r, _ = rule(t)
-    r["properties"]["query"] = r["properties"]["query"].replace('(see Content in SOCRadar_Alarms_CL)', 'raw value')
 
 
 def m_content_long_first(t):
@@ -474,19 +462,6 @@ def m_content_value_punctuation(t):
                                           'replace_string(tostring(Item[ObjectKey]), ",", ";")')
 
 
-def m_content_secret_policy_drift(t):
-    r, _ = rule(t)
-    r["properties"]["query"] = r["properties"]["query"].replace("api_key|apikey|private_key", "apikey")
-
-
-
-def m_phishing_domain_not_ingested(t):
-    for res in t["resources"]:
-        if res["type"] == "Microsoft.Insights/dataCollectionRules" and "AlarmsDcrName" in res["name"]:
-            for flow in res["properties"]["dataFlows"]:
-                flow["transformKql"] = flow["transformKql"].replace(", 'phishing_domain', AlarmPayload['content']['phishing_domain']", "")
-
-
 def m_monitored_asset_dropped(t):
     r, _ = rule(t)
     r["properties"]["customDetails"].pop("MonitoredAsset", None)
@@ -500,7 +475,7 @@ def m_domain_from_payload_only(t):
 
 def m_content_domain_from_payload(t):
     r, _ = rule(t)
-    r["properties"]["query"] = r["properties"]["query"].replace("pack('Suspicious Domain', SuspiciousDomain,", "pack('Suspicious Domain', AlarmPayload['phishing_domain'],")
+    r["properties"]["query"] = r["properties"]["query"].replace("pack('Suspicious Domain', SuspiciousDomain,", "pack('Suspicious Domain', AlarmFields['phishing_domain'],")
 
 
 def m_domain_regex_greedy(t):
@@ -585,7 +560,7 @@ MUTATIONS = [
     ("alarm date not projected", (ROOT, IMPORT), q_replace("Status, AlarmDate, AlarmUrl", "Status, AlarmUrl")),
     ("alarm text not projected", (ROOT, IMPORT), q_replace("Title, AlarmText, AlarmDescription", "Title, AlarmDescription")),
     ("phishing domain fallback lost", (ROOT, IMPORT), q_replace("coalesce(extract(@\"Phishing Domain:", "strcat(extract(@\"Phishing Domain:")),
-    ("CVE priority swapped", (ROOT, IMPORT), q_replace("CveId = coalesce(tostring(AlarmPayload['cve_id']),", "CveId = strcat(tostring(AlarmPayload['cve_id']),")),
+    ("CVE priority swapped", (ROOT, IMPORT), q_replace("CveId = coalesce(tostring(AlarmFields['cve_id']),", "CveId = strcat(tostring(AlarmFields['cve_id']),")),
     ("CVE in the alarm text not read", (ROOT, IMPORT), q_replace("extract(@\"(CVE-[0-9]{4}-[0-9]{4,})\", 1, AlarmText)", "''")),
     ("affected domain keeps its case", (ROOT, IMPORT), q_replace("AffectedDomain = tolower(", "AffectedDomain = (")),
     ("device country keeps the blank placeholder", (ROOT, IMPORT), q_replace("DeviceCountry = trim(@\"[\\s\\-]+\", ", "DeviceCountry = (")),
@@ -604,9 +579,9 @@ MUTATIONS = [
     ("blank trim keeps the hyphen placeholder", (ROOT, IMPORT), q_replace('@"[\\s\\-]+"', '@"[\\s]+"')),
     ("machine info needs both machine and IP", (ROOT, IMPORT), q_replace("isnotempty(MachineName) or isnotempty(DeviceIp)", "isnotempty(MachineName) and isnotempty(DeviceIp)")),
     ("trailing dot is not trimmed from the domain", (ROOT, IMPORT), q_replace('trim_end(@"[.,;]+", ', "(")),
-    ("matched assets dumped as JSON", (ROOT, IMPORT), q_replace('iff(gettype(AlarmPayload[\'matched_asset\']) == "array", strcat_array(AlarmPayload[\'matched_asset\'], ", "), tostring(AlarmPayload[\'matched_asset\']))', "tostring(AlarmPayload['matched_asset'])")),
+    ("matched assets dumped as JSON", (ROOT, IMPORT), q_replace('iff(gettype(AlarmFields[\'matched_asset\']) == "array", strcat_array(AlarmFields[\'matched_asset\'], ", "), tostring(AlarmFields[\'matched_asset\']))', "tostring(AlarmFields['matched_asset'])")),
     ("PII channel renamed", (ROOT, IMPORT), q_replace('"PII Exposure", "PII"', '"PII Exposure", "Other"')),
-    ("leak link prefers the repository link", (ROOT, IMPORT), q_replace("coalesce(tostring(AlarmPayload['content_link']), tostring(AlarmPayload['source_link']), tostring(AlarmPayload['repository_url']))", "coalesce(tostring(AlarmPayload['repository_url']), tostring(AlarmPayload['content_link']), tostring(AlarmPayload['source_link']))")),
+    ("leak link prefers the repository link", (ROOT, IMPORT), q_replace("coalesce(tostring(AlarmFields['content_link']), tostring(AlarmFields['source_link']), tostring(AlarmFields['repository_url']))", "coalesce(tostring(AlarmFields['repository_url']), tostring(AlarmFields['content_link']), tostring(AlarmFields['source_link']))")),
     ("affected domain wants a 9 letter TLD", (ROOT, IMPORT), q_replace("[A-Za-z]{2,})", "[A-Za-z]{9,})")),
     ("free text cap is 1200", (ROOT, IMPORT), q_replace(", 0, 120)", ", 0, 1200)")),
     ("title label column not projected", (ROOT, IMPORT), q_replace("SuspiciousDomain, SuspiciousDomainLabel,", "SuspiciousDomain,")),
@@ -617,7 +592,6 @@ MUTATIONS = [
     ("catch-all gets a new rule id", (ROOT, IMPORT), m_catch_all_new_guid),
     ("automation rule omits one rule id", (ROOT, IMPORT), m_automation_omits_one_rule),
     ("credential switch is ignored", (ROOT, IMPORT), m_credential_switch_ignored),
-    ("DCR drops a payload key a rule reads", (ROOT,), m_dcr_drops_a_key),
     ("title placeholder is the entity column", (ROOT, IMPORT), m_title_uses_entity_column),
     ("credential rule copies the exposed credential", (ROOT, IMPORT), m_credential_copies_secret),
     ("credential origin keys on the word Machine", (ROOT, IMPORT), m_origin_by_machine_word),
@@ -669,11 +643,15 @@ MUTATIONS = [
     ("planted severity marker kept", (ROOT, IMPORT), q_replace('(?i)(socradar severity):+', '(?i)(zzz):+')),
     ("planted marker matched case-sensitively", (ROOT, IMPORT), q_replace('(?i)(socradar severity):+', '(socradar severity):+')),
     ("similar Content keys merged", (ROOT, IMPORT), q_replace('| summarize Entries = make_list(bag_pack("s", SourceOrder, "r", Row)), FirstSource = min(SourceOrder) by FieldKey', '| summarize arg_min(SourceOrder, *) by FieldKey')),
-    ("empty list entries kept", (ROOT, IMPORT), q_replace('where isnotempty(trim(@"\\s", tostring(Item))) and tostring(Item) !in ("{}", "[]")', '')),
+    ("fallback list entries kept even when empty", (ROOT, IMPORT), q_replace('where SourceOrder == 0 or (isnotempty(trim(@"\\s", tostring(Item))) and tostring(Item) !in ("{}", "[]"))', '')),
+    ("present empty Content fields dropped", (ROOT, IMPORT), q_replace('where SourceOrder == 0 or (isnotempty(trim(@"\\s", RawValue))', 'where (isnotempty(trim(@"\\s", RawValue))')),
     ("emptied list keeps its label", (ROOT, IMPORT), q_replace('| where array_length(Items) > 0', '')),
     ("non-object Content lost", (ROOT, IMPORT), q_replace('bag_pack("content", ParsedContent)', 'dynamic({})')),
     ("empty Content drops alarm", (ROOT, IMPORT), m_content_empty_dropped),
-    ("nested secret exposed", (ROOT, IMPORT), m_content_nested_secret),
+    ("description masks nested fields", (ROOT, IMPORT), q_replace(
+        'Bag[ContentKey], Label', 'bag_remove_keys(Bag[ContentKey], dynamic(["api_key"])), Label')),
+    ("new nested payload fields ignored", (ROOT, IMPORT), q_replace(
+        "bag_merge(AlarmPayload['content'], AlarmPayload)", "AlarmPayload")),
     ("long Content first", (ROOT, IMPORT), m_content_long_first),
     ("Details line breaks flattened", (ROOT, IMPORT), m_content_flat_details),
     ("Details CRLF left untouched", (ROOT, IMPORT), q_replace(r'replace_string(DescriptionBody, "\r\n", "\n")', 'DescriptionBody')),
@@ -685,11 +663,9 @@ MUTATIONS = [
     ("object rendered as raw JSON", (ROOT, IMPORT), m_content_object_json),
     ("object list uses wrong separator", (ROOT, IMPORT), m_content_objects_wrong_separator),
     ("object value punctuation modified", (ROOT, IMPORT), m_content_value_punctuation),
-    ("nested secret policy drifts from DCR", (ROOT, IMPORT), m_content_secret_policy_drift),
     ("Content domain read from the payload key", (ROOT, IMPORT), m_content_domain_from_payload),
     ("domain no longer read from the alarm text", (ROOT, IMPORT), m_domain_from_payload_only),
     ("phishing domain regex takes a comma list whole", (ROOT, IMPORT), m_domain_regex_greedy),
-    ("phishing domain not ingested", (ROOT,), m_phishing_domain_not_ingested),
     ("monitored asset dropped from custom details", (ROOT, IMPORT), m_monitored_asset_dropped),
     ("rule runs every 5 minutes again", (ROOT, IMPORT), m_five_minute_runs),
     ("alerted-AlarmId read uses the flat shape", (ROOT, IMPORT), m_dedup_flat_custom_details),

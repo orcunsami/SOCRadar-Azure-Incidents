@@ -2,7 +2,7 @@
 
 Read-only Postman collection proving how `GET /api/company/{id}/incidents/v4` behaves (filters, pagination, fields, errors). Red = the API changed.
 
-The deployment sends no status filter when **All** is selected and imports all severities. The severity requests here cover the API contract.
+The deployment sends no status filter when **All** is selected and imports all severities. The severity requests here cover the API contract. The integration stores the fields returned by the API and shows Content within the incident description limit. SOCRadar permissions determine which fields the API returns. Limit access to the workspace accordingly.
 
 **Postman:** import the collection and the environment example, fill `companyId` and `apiKey`, set Delay 1100 ms, click Run. Run once, never in parallel (shared key, 429 above 1 request/second).
 

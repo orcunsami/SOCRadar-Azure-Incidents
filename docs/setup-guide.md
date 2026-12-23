@@ -125,7 +125,7 @@ Go back to the resource group and open **SOCRadar-Alarm-Sync** (20).
 Open **Microsoft Sentinel**, pick the workspace.
 
 23. **Configuration** > **Analytics**.
-24. Five rules named `SOCRadar - ...` are **Enabled**: Lookalike and phishing domain, Vulnerability and CVE, Data leak and PII exposure, Other alarms, Credential exposure. Each one raises an alert, and an incident, for every matching alarm. Incident descriptions show non-empty Content fields, then selected alarm fields without duplicates. Lists and objects use readable separators. Deeper object values may retain JSON. Line breaks are preserved. The 5000-byte budget reserves the SOCRadar severity line and alarm link. Objects with nested keys that match the Content secret policy are withheld.
+24. Five rules named `SOCRadar - ...` are **Enabled**: Lookalike and phishing domain, Vulnerability and CVE, Data leak and PII exposure, Other alarms, Credential exposure. Each one raises an alert, and an incident, for every matching alarm. Incident descriptions show Content fields, then selected alarm fields without duplicates. Lists and objects use readable separators. Deeper object values may retain JSON. Line breaks are preserved. The 5000-byte budget reserves the SOCRadar severity line and alarm link. All returned Content fields are eligible for the description, including nested fields. SOCRadar permissions determine which fields the API returns. Limit access to the workspace accordingly.
 
 ![Analytics](images/5-0-analytics.jpg)
 
@@ -182,7 +182,7 @@ If the list opens with a **Priority score** filter of 15 to 100, the SOCRadar ca
 4. Deploy to the same resource group and workspace. **Incident mode** defaults to **AlertBacked** on redeployment, including for a previous Direct installation. Select **Direct** to keep that mode. If your previous deployment used `ImportAllStatuses=true`, select **All** again. After redeployment, On hold alarms can also open incidents in AlertBacked mode. Under **Import schedule**, **Keep the current schedule (recommended)** preserves supported daily schedules and uses **Polling interval (minutes)** otherwise. Choose **Every few minutes** for minute polling or choose a daily hour and set **Import time zone**. For a custom Recurrence, set `minutes` or `startTime` to fix the minute of the hour. Azure chooses the minute when both are omitted and may change it on redeployment.
 5. After deploying, compare the recurrence, enabled state and analytics rule settings with your notes. Redeployment re-enables the Logic Apps, and returns analytics rule timing, query and state, and Sync, to the template values.
 6. Without a checkpoint, daily Import looks back at least 1515 minutes. AlertBacked Import handles up to 16 new alarms per run with daily scheduling or the default five-minute polling interval. Other minute intervals use a different cap.
-7. Existing alarm rows keep their original fields. New imports populate `Content`, `AlarmDetails`, `ContentRemovedKeys` and `ContentTruncated`; old rows have empty `Content` and `AlarmDetails`. See [What the alarm table keeps](../README.md#what-the-alarm-table-keeps).
+7. Existing alarm rows keep their original fields. New imports store the fields returned by the API and leave `ContentRemovedKeys` empty. Old rows retain the data collected by the previous deployment. See [What the alarm table keeps](../README.md#what-the-alarm-table-keeps).
 
 ## 7.1 Check an analytics rule's schedule
 

@@ -143,7 +143,7 @@ jobs:
       - name: Import integrity test catches every deliberate break
         run: python3 tests/mutate_import_integrity.py
 
-      - name: Alarm fields survive into the table, only named secret keys are dropped
+      - name: All alarm fields survive Import and the table transformations
         run: python3 tests/test_alarm_field_loss.py
 
       - name: The field-loss test actually fails when a field is lost
