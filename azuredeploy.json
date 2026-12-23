@@ -2173,14 +2173,74 @@
                                                                     "select": "@if(contains(item(), '://'), item(), replace(replace(replace(replace(replace(replace(replace(replace(replace(item(), '*', '\\*'), '_', '\\_'), '`', '\\`'), '~', '\\~'), '[', '\\['), ']', '\\]'), '<', '&lt;'), '>', '&gt;'), '|', '\\|'))"
                                                                 }
                                                             },
-                                                            "Content_Markdown": {
-                                                                "type": "Compose",
+                                                            "Format_Content": {
+                                                                "type": "Scope",
                                                                 "runAfter": {
                                                                     "Build_Tags": [
                                                                         "Succeeded"
                                                                     ]
                                                                 },
-                                                                "inputs": "@if(empty(string(coalesce(items('For_Each_Alarm')?['content'], ''))), '', concat('Content:', decodeUriComponent('%0A'), decodeUriComponent('%0A'), '    ', replace(string(coalesce(items('For_Each_Alarm')?['content'], '')), decodeUriComponent('%0A'), concat(decodeUriComponent('%0A'), '    '))))"
+                                                                "actions": {
+                                                                    "Content_XML": {
+                                                                        "type": "Compose",
+                                                                        "runAfter": {},
+                                                                        "inputs": "@xml(json(concat('{\"r\":', if(empty(string(coalesce(items('For_Each_Alarm')?['content'], ''))), '{}', string(coalesce(items('For_Each_Alarm')?['content'], ''))), '}')))"
+                                                                    },
+                                                                    "Content_Nodes": {
+                                                                        "type": "Compose",
+                                                                        "runAfter": {
+                                                                            "Content_XML": [
+                                                                                "Succeeded"
+                                                                            ]
+                                                                        },
+                                                                        "inputs": "@if(xpath(outputs('Content_XML'), 'count(/r/*) = 1'), array(xpath(outputs('Content_XML'), '/r/*')), coalesce(xpath(outputs('Content_XML'), '/r/*'), json('[]')))"
+                                                                    },
+                                                                    "Select_Content_Keys": {
+                                                                        "type": "Select",
+                                                                        "runAfter": {
+                                                                            "Content_Nodes": [
+                                                                                "Succeeded"
+                                                                            ]
+                                                                        },
+                                                                        "inputs": {
+                                                                            "from": "@outputs('Content_Nodes')",
+                                                                            "select": "@xpath(xml(item()), 'name(/*)')"
+                                                                        }
+                                                                    },
+                                                                    "Select_Content_Entries": {
+                                                                        "type": "Select",
+                                                                        "runAfter": {
+                                                                            "Select_Content_Keys": [
+                                                                                "Succeeded"
+                                                                            ]
+                                                                        },
+                                                                        "inputs": {
+                                                                            "from": "@union(body('Select_Content_Keys'), body('Select_Content_Keys'))",
+                                                                            "select": "@slice(string(setProperty(json('{}'), item(), items('For_Each_Alarm')?['content']?[item()])), 1, -1)"
+                                                                        }
+                                                                    },
+                                                                    "Select_Content_Rows": {
+                                                                        "type": "Select",
+                                                                        "runAfter": {
+                                                                            "Select_Content_Entries": [
+                                                                                "Succeeded"
+                                                                            ]
+                                                                        },
+                                                                        "inputs": {
+                                                                            "from": "@union(body('Select_Content_Keys'), body('Select_Content_Keys'))",
+                                                                            "select": "@concat('| ', replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(item(), '_', ' '), decodeUriComponent('%5C'), concat(decodeUriComponent('%5C'), decodeUriComponent('%5C'))), '&', '&amp;'), '*', '\\*'), '_', '\\_'), '`', '\\`'), '~', '\\~'), '[', '\\['), ']', '\\]'), '<', '&lt;'), '>', '&gt;'), '|', '\\|'), concat(decodeUriComponent('%0D'), decodeUriComponent('%0A')), decodeUriComponent('%0A')), decodeUriComponent('%0D'), decodeUriComponent('%0A')), decodeUriComponent('%0A'), '<br>'), ' | ', replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(string(coalesce(items('For_Each_Alarm')?['content']?[item()], 'null')), decodeUriComponent('%5C'), concat(decodeUriComponent('%5C'), decodeUriComponent('%5C'))), '&', '&amp;'), '*', '\\*'), '_', '\\_'), '`', '\\`'), '~', '\\~'), '[', '\\['), ']', '\\]'), '<', '&lt;'), '>', '&gt;'), '|', '\\|'), concat(decodeUriComponent('%0D'), decodeUriComponent('%0A')), decodeUriComponent('%0A')), decodeUriComponent('%0D'), decodeUriComponent('%0A')), decodeUriComponent('%0A'), '<br>'), ' |')"
+                                                                        }
+                                                                    },
+                                                                    "Content_Table": {
+                                                                        "type": "Compose",
+                                                                        "runAfter": {
+                                                                            "Select_Content_Rows": [
+                                                                                "Succeeded"
+                                                                            ]
+                                                                        },
+                                                                        "inputs": "@if(and(not(empty(body('Select_Content_Rows'))), equals(concat('{', join(body('Select_Content_Entries'), ','), '}'), string(coalesce(items('For_Each_Alarm')?['content'], '')))), concat(join(body('Select_Content_Rows'), decodeUriComponent('%0A')), decodeUriComponent('%0A')), '')"
+                                                                    }
+                                                                }
                                                             },
                                                             "Details_Markdown": {
                                                                 "type": "Compose",
@@ -2194,10 +2254,7 @@
                                                             "Direct_Description_Link": {
                                                                 "type": "Compose",
                                                                 "runAfter": {
-                                                                    "Details_Markdown": [
-                                                                        "Succeeded"
-                                                                    ],
-                                                                    "Content_Markdown": [
+                                                                    "Build_Tags": [
                                                                         "Succeeded"
                                                                     ]
                                                                 },
@@ -2206,20 +2263,125 @@
                                                             "Direct_Description_Body": {
                                                                 "type": "Compose",
                                                                 "runAfter": {
-                                                                    "Direct_Description_Link": [
+                                                                    "Build_Tags": [
                                                                         "Succeeded"
                                                                     ]
                                                                 },
-                                                                "inputs": "@take(concat('SOCRadar Alarm', decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Alarm ID: ', string(items('For_Each_Alarm')?['alarm_id']), decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Main Type: ', coalesce(items('For_Each_Alarm')?['alarm_type_details']?['alarm_main_type'], 'N/A'), decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Sub Type: ', coalesce(items('For_Each_Alarm')?['alarm_type_details']?['alarm_sub_type'], 'N/A'), decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Severity: ', items('For_Each_Alarm')?['alarm_risk_level'], decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Status: ', coalesce(items('For_Each_Alarm')?['status'], 'OPEN'), decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Created: ', items('For_Each_Alarm')?['date'], decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Details:', decodeUriComponent('%0A'), if(empty(outputs('Details_Markdown')), 'No details', outputs('Details_Markdown')), if(empty(outputs('Content_Markdown')), '', concat(decodeUriComponent('%0A'), decodeUriComponent('%0A'), outputs('Content_Markdown')))), 5000)"
+                                                                "inputs": "@concat('SOCRadar Alarm', decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Alarm ID: ', string(items('For_Each_Alarm')?['alarm_id']), decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Main Type: ', coalesce(items('For_Each_Alarm')?['alarm_type_details']?['alarm_main_type'], 'N/A'), decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Sub Type: ', coalesce(items('For_Each_Alarm')?['alarm_type_details']?['alarm_sub_type'], 'N/A'), decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Severity: ', items('For_Each_Alarm')?['alarm_risk_level'], decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Status: ', coalesce(items('For_Each_Alarm')?['status'], 'OPEN'), decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Created: ', items('For_Each_Alarm')?['date'], decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Details:', decodeUriComponent('%0A'))"
                                                             },
-                                                            "Direct_Description": {
+                                                            "Direct_Description_Header": {
                                                                 "type": "Compose",
                                                                 "runAfter": {
                                                                     "Direct_Description_Body": [
                                                                         "Succeeded"
+                                                                    ],
+                                                                    "Direct_Description_Link": [
+                                                                        "Succeeded"
                                                                     ]
                                                                 },
-                                                                "inputs": "@concat(take(outputs('Direct_Description_Body'), max(0, sub(length(outputs('Direct_Description_Body')), max(0, sub(add(div(mul(length(base64(outputs('Direct_Description_Body'))), 3), 4), div(mul(length(base64(outputs('Direct_Description_Link'))), 3), 4)), 5000))))), outputs('Direct_Description_Link'))"
+                                                                "inputs": "@if(lessOrEquals(div(mul(length(base64(concat(outputs('Direct_Description_Body'), outputs('Direct_Description_Link')))), 3), 4), 5000), outputs('Direct_Description_Body'), concat('SOCRadar Alarm', decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Severity: ', take(string(coalesce(items('For_Each_Alarm')?['alarm_risk_level'], '')), 32), decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Details:', decodeUriComponent('%0A')))"
+                                                            },
+                                                            "Direct_Description_Budget": {
+                                                                "type": "Compose",
+                                                                "runAfter": {
+                                                                    "Direct_Description_Header": [
+                                                                        "Succeeded"
+                                                                    ]
+                                                                },
+                                                                "inputs": "@max(0, sub(5000, div(mul(length(base64(concat(outputs('Direct_Description_Header'), outputs('Direct_Description_Link')))), 3), 4)))"
+                                                            },
+                                                            "Direct_Content_Rows": {
+                                                                "type": "Compose",
+                                                                "runAfter": {
+                                                                    "Direct_Description_Budget": [
+                                                                        "Succeeded"
+                                                                    ],
+                                                                    "Format_Content": [
+                                                                        "Succeeded",
+                                                                        "Failed",
+                                                                        "TimedOut",
+                                                                        "Skipped"
+                                                                    ]
+                                                                },
+                                                                "inputs": "@coalesce(actions('Content_Table')?['outputs'], '')"
+                                                            },
+                                                            "Direct_Content_Budget": {
+                                                                "type": "Compose",
+                                                                "runAfter": {
+                                                                    "Direct_Content_Rows": [
+                                                                        "Succeeded"
+                                                                    ]
+                                                                },
+                                                                "inputs": "@max(0, sub(outputs('Direct_Description_Budget'), 40))"
+                                                            },
+                                                            "Direct_Content_Candidate": {
+                                                                "type": "Compose",
+                                                                "runAfter": {
+                                                                    "Direct_Content_Budget": [
+                                                                        "Succeeded"
+                                                                    ]
+                                                                },
+                                                                "inputs": "@take(outputs('Direct_Content_Rows'), outputs('Direct_Content_Budget'))"
+                                                            },
+                                                            "Direct_Content_Capped": {
+                                                                "type": "Compose",
+                                                                "runAfter": {
+                                                                    "Direct_Content_Candidate": [
+                                                                        "Succeeded"
+                                                                    ]
+                                                                },
+                                                                "inputs": "@take(outputs('Direct_Content_Candidate'), max(0, sub(length(outputs('Direct_Content_Candidate')), max(0, sub(div(mul(length(base64(outputs('Direct_Content_Candidate'))), 3), 4), outputs('Direct_Content_Budget')))), div(outputs('Direct_Content_Budget'), 4)))"
+                                                            },
+                                                            "Direct_Content_Fallback_Candidate": {
+                                                                "type": "Compose",
+                                                                "runAfter": {
+                                                                    "Direct_Content_Budget": [
+                                                                        "Succeeded"
+                                                                    ]
+                                                                },
+                                                                "inputs": "@take(if(equals(string(coalesce(items('For_Each_Alarm')?['content'], '')), '{}'), '', string(coalesce(items('For_Each_Alarm')?['content'], ''))), outputs('Direct_Content_Budget'))"
+                                                            },
+                                                            "Content_Markdown": {
+                                                                "type": "Compose",
+                                                                "runAfter": {
+                                                                    "Direct_Content_Capped": [
+                                                                        "Succeeded"
+                                                                    ],
+                                                                    "Direct_Content_Fallback_Candidate": [
+                                                                        "Succeeded"
+                                                                    ]
+                                                                },
+                                                                "inputs": "@if(contains(outputs('Direct_Content_Capped'), decodeUriComponent('%0A')), concat(decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Content:', decodeUriComponent('%0A'), decodeUriComponent('%0A'), '| Field | Value |', decodeUriComponent('%0A'), '|---|---|', decodeUriComponent('%0A'), take(outputs('Direct_Content_Capped'), max(0, lastIndexOf(outputs('Direct_Content_Capped'), decodeUriComponent('%0A'))))), if(empty(outputs('Direct_Content_Fallback_Candidate')), '', concat(decodeUriComponent('%0A'), decodeUriComponent('%0A'), 'Content:', decodeUriComponent('%0A'), decodeUriComponent('%0A'), '```', decodeUriComponent('%0A'), take(outputs('Direct_Content_Fallback_Candidate'), max(0, sub(length(outputs('Direct_Content_Fallback_Candidate')), max(0, sub(div(mul(length(base64(outputs('Direct_Content_Fallback_Candidate'))), 3), 4), outputs('Direct_Content_Budget')))), div(outputs('Direct_Content_Budget'), 4))), decodeUriComponent('%0A'), '```')))"
+                                                            },
+                                                            "Direct_Details_Budget": {
+                                                                "type": "Compose",
+                                                                "runAfter": {
+                                                                    "Content_Markdown": [
+                                                                        "Succeeded"
+                                                                    ]
+                                                                },
+                                                                "inputs": "@max(0, sub(outputs('Direct_Description_Budget'), div(mul(length(base64(outputs('Content_Markdown'))), 3), 4)))"
+                                                            },
+                                                            "Direct_Details_Candidate": {
+                                                                "type": "Compose",
+                                                                "runAfter": {
+                                                                    "Direct_Details_Budget": [
+                                                                        "Succeeded"
+                                                                    ],
+                                                                    "Details_Markdown": [
+                                                                        "Succeeded"
+                                                                    ]
+                                                                },
+                                                                "inputs": "@take(if(empty(outputs('Details_Markdown')), 'No details', outputs('Details_Markdown')), outputs('Direct_Details_Budget'))"
+                                                            },
+                                                            "Direct_Description": {
+                                                                "type": "Compose",
+                                                                "runAfter": {
+                                                                    "Direct_Details_Candidate": [
+                                                                        "Succeeded"
+                                                                    ]
+                                                                },
+                                                                "inputs": "@concat(outputs('Direct_Description_Header'), take(outputs('Direct_Details_Candidate'), max(0, sub(length(outputs('Direct_Details_Candidate')), max(0, sub(div(mul(length(base64(outputs('Direct_Details_Candidate'))), 3), 4), outputs('Direct_Details_Budget')))), div(outputs('Direct_Details_Budget'), 4))), outputs('Content_Markdown'), outputs('Direct_Description_Link'))"
                                                             },
                                                             "Check_If_Open_Status": {
                                                                 "type": "If",
