@@ -160,7 +160,8 @@ Microsoft Sentinel was not found on the workspace '<name>'
 This used to succeed. The deployment went green and the integration was dead, because a
 workspace can carry the Microsoft Sentinel solution and still have no onboarding state.
 
-`AlertBacked` is the default, so a cross-RG deployment has to set `IncidentMode=Direct`. Without
+`AlertBacked` is the default. In the portal, **Workspace resource group (optional)** appears
+under **Incident mode** only in **Direct** mode. For a cross-RG ARM deployment, set `IncidentMode=Direct`. Without
 it, the same step rejects the deployment during template validation, before anything is created:
 
 ```
@@ -177,7 +178,7 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `WorkspaceLocation` | RG region | Workspace region (e.g., `northeurope`). Defaults to the resource group's region, which is wrong whenever the workspace lives elsewhere -- see [Cross-Region / Cross-RG](#cross-region--cross-rg) |
+| `WorkspaceLocation` | RG region | Workspace region (e.g., `northeurope`). In the portal, **Create workspace: Yes** uses **Region**. With **No**, enter a workspace region only if it differs. See [Cross-Region / Cross-RG](#cross-region--cross-rg). |
 | `WorkspaceResourceGroup` | deployment RG | Set if workspace is in a different RG. Changes what gets deployed -- see [Cross-Region / Cross-RG](#cross-region--cross-rg) |
 | `DeployNewWorkspace` | `false` | `false` requires the workspace to exist and fails on a misspelled name before anything is created. `true` creates `WorkspaceName` when it does not exist yet; an existing workspace of that name is left as it is: the workspace resource states no settings, and a live check found tags, pricing tier, retention, daily cap and feature flags unchanged after redeploying. Ignored when `WorkspaceResourceGroup` is not the deployment RG. With `true`, an existing workspace in a region other than `WorkspaceLocation` fails with `InvalidResourceLocation` and nothing is created -- set `WorkspaceLocation` to its region. |
 | `SentinelRoleLevel` | `Responder` | `Responder` (least-privilege) or `Contributor`. Does not apply to the Import identity while `EnableIoCEnrichment` is `true`: it gets Contributor so it can add entities. Sync stays on this role |

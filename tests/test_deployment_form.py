@@ -11,9 +11,11 @@ EXCLUDED = {"_triggerStartTime"}
 HELPERS = {"statusSelectionCheck"}
 INDIVIDUAL_STATUSES = {"ImportOpen", "ImportOnHold", "ImportClosed"}
 ALL_STATUS_REFERENCE = "steps('incidentSync').ImportAllStatuses"
+DIRECT_MODE = "equals(steps('incidentSync').IncidentMode, 'Direct')"
+NEW_WORKSPACE = "bool(basics('DeployNewWorkspace'))"
 SCOPE_DEFAULTS = {
-    "WorkspaceLocation": ("[resourceGroup().location]", "location()"),
-    "WorkspaceResourceGroup": ("[resourceGroup().name]", "resourceGroup().name"),
+    "WorkspaceLocation": ("[resourceGroup().location]", "location()", NEW_WORKSPACE),
+    "WorkspaceResourceGroup": ("[resourceGroup().name]", "resourceGroup().name", f"not({DIRECT_MODE})"),
 }
 NAME_EXAMPLES = {
     "WorkspaceName": (
@@ -24,6 +26,7 @@ NAME_EXAMPLES = {
         ("", "Prod.east_2-(rg)", "\u00dcretim.\u0661", "\U00010400" * 90),
         ("team.", "a" * 91, "\U00010400" * 91, *(f"a{char}b" for char in " \t\n<>%&\\?/")),
     ),
+    "WorkspaceLocation": (("", "northeurope", "eastus2"), ("North Europe", "EastUS", "east-us", "east_us", " eastus", "eastus\n")),
 }
 
 
@@ -115,12 +118,12 @@ def check_parameter(name, parameter, control, reference, output):
         }[kind]
         assert control["type"] == expected_type, f"{name}: expected {expected_type}"
         if name in SCOPE_DEFAULTS:
-            arm_default, fallback = SCOPE_DEFAULTS[name]
+            arm_default, fallback, guard = SCOPE_DEFAULTS[name]
             assert "defaultValue" not in control, f"{name}: placeholder must not be a default value"
             assert control.get("placeholder", "").strip(), f"{name}: missing scope placeholder"
             assert constraints.get("required") is False, f"{name}: input must be optional"
             default = arm_default
-            reference = f"if(empty({reference}), {fallback}, {reference})"
+            reference = f"if(or({guard}, empty({reference})), {fallback}, {reference})"
         if kind == "int":
             check_integer_bounds(name, parameter, constraints)
             assert constraints["regex"] and re.fullmatch(constraints["regex"], default), f"{name}: default fails validation"
@@ -135,9 +138,43 @@ def check_parameter(name, parameter, control, reference, output):
         daily = f"and(not(equals({hour}, 'Keep')), not(equals({hour}, 'Off')))"
         assert control["visible"] == f"[{daily}]", f"{name}: visibility condition differs"
         reference = f"if({daily}, {reference}, '{parameter['defaultValue']}')"
+    elif name == "WorkspaceResourceGroup":
+        assert control["visible"] == f"[{DIRECT_MODE}]", f"{name}: must be visible only in Direct mode"
+    elif name == "WorkspaceLocation":
+        assert control["visible"] == f"[not({NEW_WORKSPACE})]", f"{name}: must be hidden when creating a workspace"
     else:
         assert control.get("visible", True) is True, f"{name}: input must be visible"
     assert output == f"[{reference}]", f"{name}: output binding differs"
+
+
+def check_scope_outputs(outputs):
+    variables = {
+        DIRECT_MODE: "direct",
+        NEW_WORKSPACE: "new",
+        "steps('incidentSync').WorkspaceResourceGroup": "workspace_group",
+        "basics('WorkspaceLocation')": "workspace_region",
+        "resourceGroup().name": "'deployment-rg'",
+        "location()": "'northeurope'",
+    }
+    # Bind only the scope expressions already checked for exact syntax in check_parameter.
+    for name in SCOPE_DEFAULTS:
+        expression = outputs[name][1:-1]
+        for reference, variable in variables.items():
+            expression = expression.replace(reference, variable)
+        expression = expression.replace("if(", "pick(").replace("or(", "either(").replace("not(", "negate(")
+        functions = {"__builtins__": {}, "pick": lambda pick_first, first, second: first if pick_first else second,
+                     "either": lambda first, second: first or second, "negate": lambda value: not value,
+                     "empty": lambda value: value in (None, "")}
+        if name == "WorkspaceResourceGroup":
+            for direct in (False, True):
+                for workspace_group in ("", "autofilled-rg"):
+                    expected = workspace_group if direct and workspace_group else "deployment-rg"
+                    assert eval(expression, functions, dict(direct=direct, workspace_group=workspace_group)) == expected
+        else:
+            for new in (False, True):
+                for workspace_region in ("", "eastus2"):
+                    expected = workspace_region if not new and workspace_region else "northeurope"
+                    assert eval(expression, functions, dict(new=new, workspace_region=workspace_region)) == expected
 
 
 def check_form(template, form):
@@ -157,6 +194,13 @@ def check_form(template, form):
     steps.extend((step["name"], step["elements"]) for step in definition["steps"])
     for step, elements in steps:
         if step == "incidentSync":
+            names = [c["name"] for c in elements]
+            assert names[names.index("IncidentMode") + 1] == "WorkspaceResourceGroup", "workspace group must follow Incident mode"
+            note = next(c for c in elements if c["name"] == "alertBackedWorkspaceGroupInfo")
+            assert (note["type"], note["visible"], note["options"]["text"]) == (
+                "Microsoft.Common.InfoBox", "[equals(steps('incidentSync').IncidentMode, 'AlertBacked')]",
+                "The workspace must be in the resource group you deploy into.",
+            )
             status_names = INDIVIDUAL_STATUSES | {"ImportAllStatuses"}
             assert [c["name"] for c in elements if c["name"] in status_names] == [
                 "ImportOpen", "ImportOnHold", "ImportClosed", "ImportAllStatuses",
@@ -176,6 +220,7 @@ def check_form(template, form):
     for name in sorted(expected):
         control, reference = controls[name]
         check_parameter(name, parameters[name], control, reference, outputs[name])
+    check_scope_outputs(outputs)
 
     return len(expected)
 

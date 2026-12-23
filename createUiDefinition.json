@@ -19,7 +19,7 @@
         "name": "WorkspaceName",
         "type": "Microsoft.Common.TextBox",
         "label": "Workspace name",
-        "toolTip": "Enter the name of the Microsoft Sentinel workspace.",
+        "toolTip": "Enter the Microsoft Sentinel workspace name. In AlertBacked mode, the workspace must be in the resource group you deploy into.",
         "constraints": {
           "required": true,
           "regex": "^[A-Za-z0-9][A-Za-z0-9-]{2,61}[A-Za-z0-9]$",
@@ -52,21 +52,11 @@
         "label": "Workspace region (optional)",
         "toolTip": "Leave empty to use the region above. Enter a region only if the workspace is in a different one.",
         "placeholder": "Same as the region above",
+        "visible": "[not(bool(basics('DeployNewWorkspace')))]",
         "constraints": {
           "required": false,
-          "validationMessage": "Enter the workspace region."
-        }
-      },
-      {
-        "name": "WorkspaceResourceGroup",
-        "type": "Microsoft.Common.TextBox",
-        "label": "Workspace resource group (optional)",
-        "toolTip": "Leave empty to use the resource group above. For a workspace in another resource group, enter its group and select Direct incident mode.",
-        "placeholder": "Same as the resource group above",
-        "constraints": {
-          "required": false,
-          "regex": "^(?!.*\\.$)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\s<>%&\\\\?/\\uD800-\\uDFFF]){0,90}$",
-          "validationMessage": "Use at most 90 characters without whitespace or any of <>%&\\?/. Do not end with a period."
+          "regex": "^[a-z0-9]*$",
+          "validationMessage": "Use a region name with lowercase letters and digits, for example northeurope."
         }
       },
       {
@@ -329,6 +319,28 @@
             }
           },
           {
+            "name": "WorkspaceResourceGroup",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Workspace resource group (optional)",
+            "toolTip": "Leave blank to use the deployment resource group. Enter a group only if the workspace is in a different one.",
+            "placeholder": "Same as the resource group above",
+            "visible": "[equals(steps('incidentSync').IncidentMode, 'Direct')]",
+            "constraints": {
+              "required": false,
+              "regex": "^(?!.*\\.$)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\s<>%&\\\\?/\\uD800-\\uDFFF]){0,90}$",
+              "validationMessage": "Use at most 90 characters without whitespace or any of <>%&\\?/. Do not end with a period."
+            }
+          },
+          {
+            "name": "alertBackedWorkspaceGroupInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[equals(steps('incidentSync').IncidentMode, 'AlertBacked')]",
+            "options": {
+              "icon": "Info",
+              "text": "The workspace must be in the resource group you deploy into."
+            }
+          },
+          {
             "name": "statusHeading",
             "type": "Microsoft.Common.TextBlock",
             "visible": true,
@@ -571,8 +583,8 @@
     "outputs": {
       "WorkspaceName": "[basics('WorkspaceName')]",
       "DeployNewWorkspace": "[bool(basics('DeployNewWorkspace'))]",
-      "WorkspaceLocation": "[if(empty(basics('WorkspaceLocation')), location(), basics('WorkspaceLocation'))]",
-      "WorkspaceResourceGroup": "[if(empty(basics('WorkspaceResourceGroup')), resourceGroup().name, basics('WorkspaceResourceGroup'))]",
+      "WorkspaceLocation": "[if(or(bool(basics('DeployNewWorkspace')), empty(basics('WorkspaceLocation'))), location(), basics('WorkspaceLocation'))]",
+      "WorkspaceResourceGroup": "[if(or(not(equals(steps('incidentSync').IncidentMode, 'Direct')), empty(steps('incidentSync').WorkspaceResourceGroup)), resourceGroup().name, steps('incidentSync').WorkspaceResourceGroup)]",
       "SocradarApiKey": "[basics('SocradarApiKey')]",
       "CompanyId": "[basics('CompanyId')]",
       "ImportDailyHour": "[steps('schedule').ImportDailyHour]",

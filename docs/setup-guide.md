@@ -51,7 +51,7 @@ Check the subscription. Leave every field you are not told to change. The screen
 7. **Resource group**: the one that already holds your Microsoft Sentinel workspace. **Create new** works with **Create workspace** set to **Yes** in step 10.
 8. **Region**: the region of that resource group.
 9. **Workspace name**: the name of your Microsoft Sentinel workspace.
-10. **Create workspace**: **No** uses the existing workspace. Choose **Yes** to create the workspace and enable Microsoft Sentinel. Leave **Workspace region (optional)** and **Workspace resource group (optional)** blank to use the deployment scope.
+10. **Create workspace**: **Yes** creates the workspace in **Region** and enables Microsoft Sentinel. **No** uses an existing workspace. Enter **Workspace region (optional)** only if it differs, for example `northeurope`.
 11. **SOCRadar API key**: paste the key from 3.
 12. **Company ID**: enter the number from 5.
 
@@ -62,7 +62,7 @@ Check the subscription. Leave every field you are not told to change. The screen
 
     ![Scheduling](images/2-1-scheduling.jpg)
 
-    - **Incidents and Sync**: keep **Incident mode** at **AlertBacked** for the Defender flow in this guide. Select at least one of **Open**, **On hold**, **Closed** and **All**. **Open** is selected by default. Selecting **All** hides the individual status checkboxes until you clear it. Import includes all severities. In AlertBacked mode, **All** opens incidents for Open and On hold alarms and stores Closed alarms in the alarms table. **Sync severity** defaults to **Yes** and only raises the SOCRadar severity.
+    - **Incidents and Sync**: keep **Incident mode** at **AlertBacked** for the Defender flow in this guide. The workspace must be in the deployment resource group. In **Direct** mode, **Workspace resource group (optional)** appears below **Incident mode**. Select at least one of **Open**, **On hold**, **Closed** and **All**. **Open** is selected by default. Selecting **All** hides the individual status checkboxes until you clear it. Import includes all severities. In AlertBacked mode, **All** opens incidents for Open and On hold alarms and stores Closed alarms in the alarms table. **Sync severity** defaults to **Yes** and only raises the SOCRadar severity.
 
     ![Incidents and Sync](images/2-1-incidents-sync.jpg)
 
