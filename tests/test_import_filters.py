@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Import filters: status and severity selection reaches the SOCRadar call, and a filter the API ignores fails the run.
-
-The ARM variables that build the query and the allowed lists, and the Logic App expressions that
-gate and guard each page, are read from both templates and evaluated here for every status
-combination, every severity combination and the legacy ImportAllStatuses switch. Nothing is
-re-implemented from the README: a reference model is written once below and compared.
+"""Evaluate all status selections, both gates and the failed-page checkpoint guard.
 
 Run:  python3 tests/test_import_filters.py
 """
@@ -19,7 +14,8 @@ REPO = os.environ.get("FILTERS_REPO") or os.path.dirname(os.path.dirname(os.path
 FILES = {"root": "azuredeploy.json", "import": "Playbooks/SOCRadar-Alarm-Import/azuredeploy.json"}
 ON_HOLD = ["INVESTIGATING", "PENDING_INFO", "LEGAL_REVIEW", "VENDOR_ASSESSMENT"]
 CLOSED = ["RESOLVED", "FALSE_POSITIVE", "DUPLICATE", "PROCESSED_INTERNALLY", "MITIGATED", "NOT_APPLICABLE"]
-SEVS = [("ImportCritical", "CRITICAL"), ("ImportHigh", "HIGH"), ("ImportMedium", "MEDIUM"), ("ImportLow", "LOW"), ("ImportInfo", "INFO")]
+STATUS_FIELDS = ("ImportOpen", "ImportOnHold", "ImportClosed", "ImportAllStatuses")
+SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
 failures = []
 checks = 0
 
@@ -95,17 +91,15 @@ def evaluator(variables, parameters, context=None):
     return run
 
 
-def reference(open_, on_hold, closed, sev):
-    """What the ordered spec says, written without reading the template."""
+def reference(open_, on_hold, closed, all_statuses):
+    """Expected status query and local allowlist for the four form choices."""
     statuses, allowed_status = [], []
-    for sel, token, members in ((open_, "OPEN", ["OPEN"]), (on_hold, "ON_HOLD", ON_HOLD), (closed, "CLOSED", CLOSED)):
-        if sel:
+    for selected, token, members in ((open_, "OPEN", ["OPEN"]), (on_hold, "ON_HOLD", ON_HOLD), (closed, "CLOSED", CLOSED)):
+        if all_statuses or selected:
             statuses.append(token)
             allowed_status += members
     status_query = "" if len(statuses) == 3 else "".join(f"&status={s}" for s in statuses)
-    chosen = [s for (n, s), on in zip(SEVS, sev) if on]
-    sev_query = "" if len(chosen) == 5 else "".join(f"&severities={s}" for s in chosen)
-    return status_query, sev_query, allowed_status, chosen
+    return status_query, allowed_status
 
 
 def pagination(template):
@@ -120,7 +114,7 @@ for label, rel in FILES.items():
     # the page filters, both import gates, both audit messages and the On hold gate.
     known_lists = {
         tuple(["OPEN"] + ON_HOLD + CLOSED): 6,
-        tuple(severity for _, severity in SEVS): 4,
+        SEVERITIES: 2,  # The two audit messages still flag an unrecognised severity.
         tuple(ON_HOLD): 1,
     }
     expected_values = set(value for group in known_lists for value in group)
@@ -138,58 +132,36 @@ for label, rel in FILES.items():
     base = {n: p["defaultValue"] for n, p in template["parameters"].items() if "defaultValue" in p}
     for name, default in (("ImportOpen", True), ("ImportOnHold", False), ("ImportClosed", False), ("ImportAllStatuses", False)):
         check(base.get(name) is default, f"{label}: {name} must default to {default}")
-    for n, _ in SEVS:
-        check(base.get(n) is True, f"{label}: {n} must default to true")
-
-    def ev(params):
-        return evaluator(variables, {**base, **params})
-
-    # every status combination x every severity combination against the reference model
-    for st in itertools.product([False, True], repeat=3):
-        for sv in itertools.product([False, True], repeat=5):
-            params = dict(zip(("ImportOpen", "ImportOnHold", "ImportClosed"), st)) | {n: on for (n, _), on in zip(SEVS, sv)}
-            run = ev(params)
-            want_s, want_v, want_allowed, want_sev = reference(*st, sv)
-            tag = f"{label} status={st} severity={sv}"
-            if not any(st):
-                try:
-                    run("[variables('importStatusQuery')]")
-                    check(False, f"{tag}: no status selected must fail the deployment")
-                except DeployFailure as e:
-                    check("ImportOpen" in str(e) and "ImportOnHold" in str(e) and "ImportClosed" in str(e), f"{tag}: the error must name the three switches")
-            else:
-                check(run("[variables('importStatusQuery')]") == want_s, f"{tag}: status query differs")
-                check(run("[variables('importAllowedStatuses')]") == want_allowed, f"{tag}: allowed statuses differ")
-            if not any(sv):
-                try:
-                    run("[variables('importSeverityQuery')]")
-                    check(False, f"{tag}: no severity selected must fail the deployment")
-                except DeployFailure as e:
-                    check("ImportCritical" in str(e), f"{tag}: the error must name the severity switches")
-            else:
-                check(run("[variables('importSeverityQuery')]") == want_v, f"{tag}: severity query differs")
-                check(run("[variables('importAllowedSeverities')]") == want_sev, f"{tag}: allowed severities differ")
-                check("," not in run("[variables('importSeverityQuery')]"), f"{tag}: severities must repeat the parameter, never join with a comma")
-
-    # legacy ImportAllStatuses=true: all three groups, no status parameter, whatever the checkboxes say
-    run = ev({"ImportAllStatuses": True, "ImportOpen": False})
-    check(run("[variables('importStatusQuery')]") == "" and run("[variables('importEveryStatus')]") is True,
-          f"{label}: ImportAllStatuses=true must import every status without a status parameter")
-    check(sorted(run("[variables('importAllowedStatuses')]")) == sorted(["OPEN"] + ON_HOLD + CLOSED), f"{label}: ImportAllStatuses=true allows every status")
+    for selection in itertools.product((False, True), repeat=len(STATUS_FIELDS)):
+        params = dict(zip(STATUS_FIELDS, selection))
+        run = evaluator(variables, {**base, **params})
+        want_query, want_allowed = reference(*selection)
+        tag = f"{label} status={selection}"
+        if not any(selection):
+            try:
+                run("[variables('importStatusQuery')]")
+                check(False, f"{tag}: no status selected must fail deployment")
+            except DeployFailure as error:
+                check(all(field in str(error) for field in STATUS_FIELDS), f"{tag}: error must name all four choices")
+        else:
+            check(run("[variables('importStatusQuery')]") == want_query, f"{tag}: status query differs")
+            check(run("[variables('importAllowedStatuses')]") == want_allowed, f"{tag}: allowed statuses differ")
+            check(run("[variables('importEveryStatus')]") == (selection[-1] or all(selection[:3])),
+                  f"{tag}: effective all-status flag differs")
 
     wf, actions = pagination(template)
     wfp = wf["properties"]["parameters"]
-    for name in ("ImportStatusQuery", "ImportSeverityQuery", "ImportAllowedStatuses", "ImportAllowedSeverities", "ImportOnHold", "ImportAllStatuses"):
+    for name in ("ImportStatusQuery", "ImportAllowedStatuses", "ImportOnHold", "ImportAllStatuses"):
         check(name in wfp and name in wf["properties"]["definition"]["parameters"], f"{label}: workflow parameter {name} missing")
     check(wfp["ImportAllStatuses"]["value"] == "[variables('importEveryStatus')]", f"{label}: the workflow must get the effective all-statuses flag")
     loop = actions["Pagination_Loop"]["actions"]
     call = loop["Get_SOCRadar_Page"]["inputs"]
-    check("queries" not in call and "@{parameters('ImportStatusQuery')}@{parameters('ImportSeverityQuery')}" in call["uri"],
+    check("queries" not in call and call["uri"].endswith("@{parameters('ImportStatusQuery')}") and "&severities=" not in call["uri"],
           f"{label}: the selection must be appended to the URI as repeated parameters")
     for needed in ("page=@{variables('page')}", "limit=100", "start_date=@{outputs('Calculate_Epoch_Start')}", "include_total_records=true"):
         check(needed in call["uri"], f"{label}: URI lost {needed}")
     backfill = json.dumps(actions["Backfill_Missing_Entities"])
-    check("ImportStatusQuery" not in backfill and "ImportSeverityQuery" not in backfill, f"{label}: the backfill call by alarm id must not carry the filters")
+    check("ImportStatusQuery" not in backfill, f"{label}: the backfill call by alarm id must not carry the filters")
 
     # page guard: a known alarm the API returned outside the selection is skipped and the run fails through the page
     # count; unknown or empty values are kept. (Terminate cannot sit inside an Until; the live deployment rejects it.)
@@ -211,8 +183,8 @@ for label, rel in FILES.items():
     def simulate(params, alarms, loop_name="For_Each_Alarm", ok=True):
         """Returns (alarms imported, page counted as read, audit messages of the imported alarms)."""
         run = evaluator(variables, {**base, **params})
-        wfparams = {"ImportStatusQuery": run("[variables('importStatusQuery')]"), "ImportSeverityQuery": run("[variables('importSeverityQuery')]"),
-                    "ImportAllowedStatuses": run("[variables('importAllowedStatuses')]"), "ImportAllowedSeverities": run("[variables('importAllowedSeverities')]"),
+        wfparams = {"ImportStatusQuery": run("[variables('importStatusQuery')]"),
+                    "ImportAllowedStatuses": run("[variables('importAllowedStatuses')]"),
                     "ImportAllStatuses": run("[variables('importEveryStatus')]")}
         bad = [a for a in alarms if evaluator({}, wfparams, {"items": a})(where_bad)]
         allowed = [a for a in alarms if evaluator({}, wfparams, {"items": a})(where_ok)]
@@ -229,30 +201,26 @@ for label, rel in FILES.items():
 
     def al(sev, status): return {"alarm_risk_level": sev, "status": status}
     hi, lo, closed = al("HIGH", "OPEN"), al("LOW", "OPEN"), al("HIGH", "RESOLVED")
-    only_high = {"ImportCritical": False, "ImportMedium": False, "ImportLow": False, "ImportInfo": False}
     for loop_name in gates:
         tag = f"{label}/{loop_name}"
-        got = simulate(only_high, [hi], loop_name)
-        check(got[0] == [hi] and got[1] is True, f"{tag}: an alarm inside the selection is imported and the page counted")
-        got = simulate(only_high, [hi, lo], loop_name)
-        check(got[0] == [hi] and got[1] is False, f"{tag}: a known LOW alarm under a HIGH-only filter is skipped, the rest imported, the page not counted")
         got = simulate({}, [lo, hi, closed], loop_name)
-        check(got[0] == [lo, hi] and got[1] is False, f"{tag}: a known closed alarm under Open-only is skipped, the rest imported, the page not counted")
-        got = simulate(only_high, [al("low", "OPEN"), hi], loop_name)
-        check(got[0] == [hi] and got[1] is False, f"{tag}: severity comparison ignores case")
+        check(got[0] == [lo, hi] and got[1] is False, f"{tag}: known closed alarm must be skipped with Open-only; do not count the page")
         got = simulate({}, [al("HIGH", "resolved"), hi], loop_name)
         check(got[0] == [hi] and got[1] is False, f"{tag}: status comparison ignores case")
+        got = simulate({}, [al(s.lower(), "OPEN") for s in SEVERITIES], loop_name)
+        check(len(got[0]) == len(SEVERITIES) and got[1] is True, f"{tag}: all severities are always imported")
         for odd in (al("SEVERE", "OPEN"), al("", "OPEN"), {"status": "OPEN"}, al("HIGH", "ESCALATED"), al("HIGH", ""), {"alarm_risk_level": "HIGH"}, al(None, None)):
-            got = simulate(only_high, [odd, hi], loop_name)
-            check(len(got[0]) == 2 and got[1] is True, f"{tag}: an unknown or empty value must not lose the alarm or fail the run: {odd}")
-            check(any("not recognised" in m for m in got[2]) and not any("not recognised" in m for m in simulate(only_high, [hi], loop_name)[2]),
-                  f"{tag}: an unrecognised alarm must leave an audit mark, a normal one not: {odd}")
+            got = simulate({}, [odd, hi], loop_name)
+            check(got[0] == [odd, hi] and got[1] is True, f"{tag}: unrecognised value must not lose the alarm or fail the run")
+            check("not recognised" in got[2][0] and "not recognised" not in got[2][1], f"{tag}: audit note must flag only the unrecognised alarm")
         got = simulate({"ImportClosed": True}, [hi, closed], loop_name)
         check(got[0] == [hi, closed] and got[1] is True, f"{tag}: Open + Closed allows RESOLVED")
         check(simulate({}, [hi], loop_name, ok=False)[1] is False, f"{tag}: is_success=false must not count the page")
-        every = {"ImportAllStatuses": True, "ImportCritical": True, "ImportHigh": True, "ImportMedium": True, "ImportLow": True, "ImportInfo": True}
-        got = simulate(every, [lo, closed, al("SEVERE", "ESCALATED")], loop_name)
-        check(len(got[0]) == 3 and got[1] is True, f"{tag}: with every box selected nothing is skipped or failed")
+        all_alarms = [al("HIGH", status) for status in ["OPEN"] + ON_HOLD + CLOSED] + [al("SEVERE", "ESCALATED")]
+        for other_choices in itertools.product((False, True), repeat=3):
+            params = dict(zip(STATUS_FIELDS, (*other_choices, True)))
+            got = simulate(params, all_alarms, loop_name)
+            check(got[0] == all_alarms and got[1] is True, f"{tag}: All must pass all alarms regardless of {other_choices}")
 
     # Direct mode: an ON HOLD alarm is an active incident only when On hold is selected
     direct = loop["For_Each_Alarm"]["actions"]["Check_If_Should_Import"]["actions"]["Check_If_Already_Exists"]["else"]["actions"]
@@ -288,4 +256,4 @@ if failures:
         print("  - " + item)
     print(f"\n{len(failures)} problem(s) in {checks} checks.")
     sys.exit(1)
-print(f"Import filters: 8 status x 32 severity combinations, legacy switch, guard and gates verified in {checks} checks.")
+print(f"Import filters: 16 status selections, All override, guard and gates verified in {checks} checks.")

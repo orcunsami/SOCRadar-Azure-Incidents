@@ -6,9 +6,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # Let ARM evaluate the utcNow-based default at deployment time.
-EXCLUDED = {"_triggerStartTime", "ImportAllStatuses"}
+EXCLUDED = {"_triggerStartTime"}
 # Controls that exist only to hold the wizard on an invalid selection; they feed no parameter.
-HELPERS = {"statusSelectionCheck", "severitySelectionCheck"}
+HELPERS = {"statusSelectionCheck"}
 SCOPE_DEFAULTS = {
     "WorkspaceLocation": ("[resourceGroup().location]", "location()"),
     "WorkspaceResourceGroup": ("[resourceGroup().name]", "resourceGroup().name"),
@@ -33,8 +33,7 @@ def check_helper_visibility(name, expression, step, elements):
     refs = re.findall(r"steps\('(\w+)'\)\.(\w+)", expression)
     boxes = {c["name"] for c in elements if c["type"] == "Microsoft.Common.CheckBox"}
     group = {r[1] for r in refs}
-    expected_group = {"statusSelectionCheck": {"ImportOpen", "ImportOnHold", "ImportClosed"},
-                      "severitySelectionCheck": {"ImportCritical", "ImportHigh", "ImportMedium", "ImportLow", "ImportInfo"}}[name]
+    expected_group = {"ImportOpen", "ImportOnHold", "ImportClosed", "ImportAllStatuses"}
     assert {r[0] for r in refs} == {step} and group <= boxes and group == expected_group, f"{name}: must watch exactly {sorted(expected_group)}, found {sorted(group)}"
     for state in range(2 ** len(group)):
         values = {n: bool(state >> i & 1) for i, n in enumerate(sorted(group))}
@@ -81,6 +80,8 @@ def check_parameter(name, parameter, control, reference, output):
     if constraints.get("required") is True and control["type"] != "Microsoft.Common.DropDown":
         assert constraints.get("validationMessage", "").strip(), f"{name}: missing validation message"
 
+    if name == "ImportAllStatuses":
+        assert control["type"] == "Microsoft.Common.CheckBox" and control["label"] == "All" and default is False
     if kind == "bool" and control["type"] == "Microsoft.Common.CheckBox":
         assert default is parameter.get("defaultValue"), f"{name}: checkbox default differs"
         assert output == f"[{reference}]", f"{name}: output binding differs"

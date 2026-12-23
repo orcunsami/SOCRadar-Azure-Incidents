@@ -96,7 +96,7 @@
             "type": "bool",
             "defaultValue": false,
             "metadata": {
-                "description": "Legacy switch: true imports every alarm status. The deployment form uses ImportOpen, ImportOnHold and ImportClosed instead; true here still means all three."
+                "description": "All in the deployment form. Imports every alarm status regardless of the other selections."
             }
         },
         "ImportOpen": {
@@ -118,41 +118,6 @@
             "defaultValue": false,
             "metadata": {
                 "description": "Import CLOSED alarms (RESOLVED, FALSE_POSITIVE, DUPLICATE, PROCESSED_INTERNALLY, MITIGATED, NOT_APPLICABLE) into SOCRadar_Alarms_CL only in AlertBacked mode. In Direct mode, they create already-closed incidents."
-            }
-        },
-        "ImportCritical": {
-            "type": "bool",
-            "defaultValue": true,
-            "metadata": {
-                "description": "Import CRITICAL severity alarms. Clear all five to fail the deployment; leave all five selected to import every severity."
-            }
-        },
-        "ImportHigh": {
-            "type": "bool",
-            "defaultValue": true,
-            "metadata": {
-                "description": "Import HIGH severity alarms. Clear all five to fail the deployment; leave all five selected to import every severity."
-            }
-        },
-        "ImportMedium": {
-            "type": "bool",
-            "defaultValue": true,
-            "metadata": {
-                "description": "Import MEDIUM severity alarms. Clear all five to fail the deployment; leave all five selected to import every severity."
-            }
-        },
-        "ImportLow": {
-            "type": "bool",
-            "defaultValue": true,
-            "metadata": {
-                "description": "Import LOW severity alarms. Clear all five to fail the deployment; leave all five selected to import every severity."
-            }
-        },
-        "ImportInfo": {
-            "type": "bool",
-            "defaultValue": true,
-            "metadata": {
-                "description": "Import INFO severity alarms. Clear all five to fail the deployment; leave all five selected to import every severity."
             }
         },
         "IncidentMode": {
@@ -283,11 +248,8 @@
         "importSelectOnHold": "[or(parameters('ImportAllStatuses'), parameters('ImportOnHold'))]",
         "importSelectClosed": "[or(parameters('ImportAllStatuses'), parameters('ImportClosed'))]",
         "importEveryStatus": "[and(variables('importSelectOpen'), variables('importSelectOnHold'), variables('importSelectClosed'))]",
-        "importEverySeverity": "[and(parameters('ImportCritical'), parameters('ImportHigh'), parameters('ImportMedium'), parameters('ImportLow'), parameters('ImportInfo'))]",
-        "importStatusQuery": "[if(or(variables('importSelectOpen'), variables('importSelectOnHold'), variables('importSelectClosed')), if(variables('importEveryStatus'), '', concat(if(variables('importSelectOpen'), '&status=OPEN', ''), if(variables('importSelectOnHold'), '&status=ON_HOLD', ''), if(variables('importSelectClosed'), '&status=CLOSED', ''))), string(int('No alarm status selected: set at least one of ImportOpen, ImportOnHold, ImportClosed to true')))]",
-        "importSeverityQuery": "[if(or(parameters('ImportCritical'), parameters('ImportHigh'), parameters('ImportMedium'), parameters('ImportLow'), parameters('ImportInfo')), if(variables('importEverySeverity'), '', concat(if(parameters('ImportCritical'), '&severities=CRITICAL', ''), if(parameters('ImportHigh'), '&severities=HIGH', ''), if(parameters('ImportMedium'), '&severities=MEDIUM', ''), if(parameters('ImportLow'), '&severities=LOW', ''), if(parameters('ImportInfo'), '&severities=INFO', ''))), string(int('No severity selected: set at least one of ImportCritical, ImportHigh, ImportMedium, ImportLow, ImportInfo to true')))]",
-        "importAllowedStatuses": "[concat(if(variables('importSelectOpen'), json('[\"OPEN\"]'), json('[]')), if(variables('importSelectOnHold'), json('[\"INVESTIGATING\",\"PENDING_INFO\",\"LEGAL_REVIEW\",\"VENDOR_ASSESSMENT\"]'), json('[]')), if(variables('importSelectClosed'), json('[\"RESOLVED\",\"FALSE_POSITIVE\",\"DUPLICATE\",\"PROCESSED_INTERNALLY\",\"MITIGATED\",\"NOT_APPLICABLE\"]'), json('[]')))]",
-        "importAllowedSeverities": "[concat(if(parameters('ImportCritical'), json('[\"CRITICAL\"]'), json('[]')), if(parameters('ImportHigh'), json('[\"HIGH\"]'), json('[]')), if(parameters('ImportMedium'), json('[\"MEDIUM\"]'), json('[]')), if(parameters('ImportLow'), json('[\"LOW\"]'), json('[]')), if(parameters('ImportInfo'), json('[\"INFO\"]'), json('[]')))]"
+        "importStatusQuery": "[if(or(variables('importSelectOpen'), variables('importSelectOnHold'), variables('importSelectClosed')), if(variables('importEveryStatus'), '', concat(if(variables('importSelectOpen'), '&status=OPEN', ''), if(variables('importSelectOnHold'), '&status=ON_HOLD', ''), if(variables('importSelectClosed'), '&status=CLOSED', ''))), string(int('No alarm status selected: set at least one of ImportOpen, ImportOnHold, ImportClosed, ImportAllStatuses to true')))]",
+        "importAllowedStatuses": "[concat(if(variables('importSelectOpen'), json('[\"OPEN\"]'), json('[]')), if(variables('importSelectOnHold'), json('[\"INVESTIGATING\",\"PENDING_INFO\",\"LEGAL_REVIEW\",\"VENDOR_ASSESSMENT\"]'), json('[]')), if(variables('importSelectClosed'), json('[\"RESOLVED\",\"FALSE_POSITIVE\",\"DUPLICATE\",\"PROCESSED_INTERNALLY\",\"MITIGATED\",\"NOT_APPLICABLE\"]'), json('[]')))]"
     },
     "resources": [
         {
@@ -1218,15 +1180,7 @@
                             "type": "String",
                             "defaultValue": ""
                         },
-                        "ImportSeverityQuery": {
-                            "type": "String",
-                            "defaultValue": ""
-                        },
                         "ImportAllowedStatuses": {
-                            "type": "Array",
-                            "defaultValue": []
-                        },
-                        "ImportAllowedSeverities": {
                             "type": "Array",
                             "defaultValue": []
                         },
@@ -1609,7 +1563,7 @@
                                     "type": "Http",
                                     "inputs": {
                                         "method": "GET",
-                                        "uri": "https://platform.socradar.com/api/company/@{parameters('CompanyId')}/incidents/v4?page=@{variables('page')}&limit=100&start_date=@{outputs('Calculate_Epoch_Start')}&include_total_records=true@{parameters('ImportStatusQuery')}@{parameters('ImportSeverityQuery')}",
+                                        "uri": "https://platform.socradar.com/api/company/@{parameters('CompanyId')}/incidents/v4?page=@{variables('page')}&limit=100&start_date=@{outputs('Calculate_Epoch_Start')}&include_total_records=true@{parameters('ImportStatusQuery')}",
                                         "headers": {
                                             "API-Key": "@{parameters('SocradarApiKey')}",
                                             "User-Agent": "SOCRadar-Azure-Sentinel-Incidents-Import (Azure Logic App)"
@@ -1698,7 +1652,7 @@
                                     "type": "Query",
                                     "inputs": {
                                         "from": "@coalesce(body('Parse_Page_Response')?['data']?['alarms'], json('[]'))",
-                                        "where": "@or(and(not(empty(parameters('ImportSeverityQuery'))), contains(createArray('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'), toUpper(coalesce(item()?['alarm_risk_level'], ''))), not(contains(parameters('ImportAllowedSeverities'), toUpper(coalesce(item()?['alarm_risk_level'], ''))))), and(not(empty(parameters('ImportStatusQuery'))), contains(createArray('OPEN', 'INVESTIGATING', 'PENDING_INFO', 'LEGAL_REVIEW', 'VENDOR_ASSESSMENT', 'RESOLVED', 'FALSE_POSITIVE', 'DUPLICATE', 'PROCESSED_INTERNALLY', 'MITIGATED', 'NOT_APPLICABLE'), toUpper(coalesce(item()?['status'], ''))), not(contains(parameters('ImportAllowedStatuses'), toUpper(coalesce(item()?['status'], ''))))))"
+                                        "where": "@and(not(empty(parameters('ImportStatusQuery'))), contains(createArray('OPEN', 'INVESTIGATING', 'PENDING_INFO', 'LEGAL_REVIEW', 'VENDOR_ASSESSMENT', 'RESOLVED', 'FALSE_POSITIVE', 'DUPLICATE', 'PROCESSED_INTERNALLY', 'MITIGATED', 'NOT_APPLICABLE'), toUpper(coalesce(item()?['status'], ''))), not(contains(parameters('ImportAllowedStatuses'), toUpper(coalesce(item()?['status'], '')))))"
                                     },
                                     "runAfter": {
                                         "Set_Total_Pages": [
@@ -2965,7 +2919,7 @@
                                     "type": "Query",
                                     "inputs": {
                                         "from": "@coalesce(body('Parse_Page_Response')?['data']?['alarms'], json('[]'))",
-                                        "where": "@not(or(and(not(empty(parameters('ImportSeverityQuery'))), contains(createArray('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'), toUpper(coalesce(item()?['alarm_risk_level'], ''))), not(contains(parameters('ImportAllowedSeverities'), toUpper(coalesce(item()?['alarm_risk_level'], ''))))), and(not(empty(parameters('ImportStatusQuery'))), contains(createArray('OPEN', 'INVESTIGATING', 'PENDING_INFO', 'LEGAL_REVIEW', 'VENDOR_ASSESSMENT', 'RESOLVED', 'FALSE_POSITIVE', 'DUPLICATE', 'PROCESSED_INTERNALLY', 'MITIGATED', 'NOT_APPLICABLE'), toUpper(coalesce(item()?['status'], ''))), not(contains(parameters('ImportAllowedStatuses'), toUpper(coalesce(item()?['status'], '')))))))"
+                                        "where": "@not(and(not(empty(parameters('ImportStatusQuery'))), contains(createArray('OPEN', 'INVESTIGATING', 'PENDING_INFO', 'LEGAL_REVIEW', 'VENDOR_ASSESSMENT', 'RESOLVED', 'FALSE_POSITIVE', 'DUPLICATE', 'PROCESSED_INTERNALLY', 'MITIGATED', 'NOT_APPLICABLE'), toUpper(coalesce(item()?['status'], ''))), not(contains(parameters('ImportAllowedStatuses'), toUpper(coalesce(item()?['status'], ''))))))"
                                     },
                                     "runAfter": {
                                         "Filter_Unexpected_Alarms": [
@@ -3662,14 +3616,8 @@
                     "ImportStatusQuery": {
                         "value": "[variables('importStatusQuery')]"
                     },
-                    "ImportSeverityQuery": {
-                        "value": "[variables('importSeverityQuery')]"
-                    },
                     "ImportAllowedStatuses": {
                         "value": "[variables('importAllowedStatuses')]"
-                    },
-                    "ImportAllowedSeverities": {
-                        "value": "[variables('importAllowedSeverities')]"
                     },
                     "ImportOnHold": {
                         "value": "[parameters('ImportOnHold')]"

@@ -358,70 +358,22 @@
             "defaultValue": false
           },
           {
+            "name": "ImportAllStatuses",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "All",
+            "toolTip": "Import every alarm status regardless of the other selections. Select On hold as well to create active incidents for on-hold alarms.",
+            "defaultValue": false
+          },
+          {
             "name": "statusSelectionCheck",
             "type": "Microsoft.Common.TextBox",
             "label": "Select at least one alarm status above.",
             "toolTip": "Select at least one alarm status above.",
-            "visible": "[and(not(steps('incidentSync').ImportOpen), not(steps('incidentSync').ImportOnHold), not(steps('incidentSync').ImportClosed))]",
+            "visible": "[and(not(steps('incidentSync').ImportOpen), not(steps('incidentSync').ImportOnHold), not(steps('incidentSync').ImportClosed), not(steps('incidentSync').ImportAllStatuses))]",
             "constraints": {
               "required": true,
               "regex": "^$",
               "validationMessage": "Select at least one alarm status above."
-            }
-          },
-          {
-            "name": "severityHeading",
-            "type": "Microsoft.Common.TextBlock",
-            "visible": true,
-            "options": {
-              "text": "Severities to import (select at least one; all selected imports every severity)"
-            }
-          },
-          {
-            "name": "ImportCritical",
-            "type": "Microsoft.Common.CheckBox",
-            "label": "Critical",
-            "toolTip": "Import alarms with Critical severity.",
-            "defaultValue": true
-          },
-          {
-            "name": "ImportHigh",
-            "type": "Microsoft.Common.CheckBox",
-            "label": "High",
-            "toolTip": "Import alarms with High severity.",
-            "defaultValue": true
-          },
-          {
-            "name": "ImportMedium",
-            "type": "Microsoft.Common.CheckBox",
-            "label": "Medium",
-            "toolTip": "Import alarms with Medium severity.",
-            "defaultValue": true
-          },
-          {
-            "name": "ImportLow",
-            "type": "Microsoft.Common.CheckBox",
-            "label": "Low",
-            "toolTip": "Import alarms with Low severity.",
-            "defaultValue": true
-          },
-          {
-            "name": "ImportInfo",
-            "type": "Microsoft.Common.CheckBox",
-            "label": "Info",
-            "toolTip": "Import alarms with Info severity.",
-            "defaultValue": true
-          },
-          {
-            "name": "severitySelectionCheck",
-            "type": "Microsoft.Common.TextBox",
-            "label": "Select at least one severity above.",
-            "toolTip": "Select at least one severity above.",
-            "visible": "[and(not(steps('incidentSync').ImportCritical), not(steps('incidentSync').ImportHigh), not(steps('incidentSync').ImportMedium), not(steps('incidentSync').ImportLow), not(steps('incidentSync').ImportInfo))]",
-            "constraints": {
-              "required": true,
-              "regex": "^$",
-              "validationMessage": "Select at least one severity above."
             }
           },
           {
@@ -628,11 +580,7 @@
       "ImportOpen": "[steps('incidentSync').ImportOpen]",
       "ImportOnHold": "[steps('incidentSync').ImportOnHold]",
       "ImportClosed": "[steps('incidentSync').ImportClosed]",
-      "ImportCritical": "[steps('incidentSync').ImportCritical]",
-      "ImportHigh": "[steps('incidentSync').ImportHigh]",
-      "ImportMedium": "[steps('incidentSync').ImportMedium]",
-      "ImportLow": "[steps('incidentSync').ImportLow]",
-      "ImportInfo": "[steps('incidentSync').ImportInfo]",
+      "ImportAllStatuses": "[steps('incidentSync').ImportAllStatuses]",
       "SyncSeverity": "[bool(steps('incidentSync').SyncSeverity)]",
       "SentinelRoleLevel": "[steps('incidentSync').SentinelRoleLevel]",
       "EnableAlarmsTable": "[bool(steps('features').EnableAlarmsTable)]",

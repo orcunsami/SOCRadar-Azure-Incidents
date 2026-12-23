@@ -14,7 +14,7 @@ import tempfile
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ["azuredeploy.json", "Playbooks/SOCRadar-Alarm-Import/azuredeploy.json"]
 PAIRS = [
-    ("severities joined with a comma", "&severities=", ",severities="),
+    ("All stops overriding On hold", "[or(parameters('ImportAllStatuses'), parameters('ImportOnHold'))]", "[parameters('ImportOnHold')]"),
     ("status parameter renamed", "&status=", "&statuses="),
     ("ON_HOLD group loses a status", "VENDOR_ASSESSMENT", "VENDOR_X"),
     ("CLOSED group loses a status", "NOT_APPLICABLE", "NOT_APPLICABL"),
@@ -22,12 +22,9 @@ PAIRS = [
     ("rejected page is still imported", '"@body(\'Filter_Allowed_Alarms\')"', '"@coalesce(body(\'Parse_Page_Response\')?[\'data\']?[\'alarms\'], json(\'[]\'))"'),
     ("filter sent to the backfill-free query again as queries", "&include_total_records=true@{parameters('ImportStatusQuery')}", "&include_total_records=true"),
     ("gate ignores the allowed list", "contains(parameters('ImportAllowedStatuses')", "contains(createArray('OPEN')"),
-    ("severity compared case-sensitively", "toUpper(coalesce(item()?['alarm_risk_level'], ''))", "coalesce(item()?['alarm_risk_level'], '')"),
     ("status compared case-sensitively", "toUpper(coalesce(item()?['status'], ''))", "coalesce(item()?['status'], '')"),
-    ("an unknown severity makes the page unexpected", "contains(createArray('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'), toUpper(coalesce(item()?['alarm_risk_level'], ''))), ", ""),
     ("an unknown status makes the page unexpected", "contains(createArray('OPEN', 'INVESTIGATING', 'PENDING_INFO', 'LEGAL_REVIEW', 'VENDOR_ASSESSMENT', 'RESOLVED', 'FALSE_POSITIVE', 'DUPLICATE', 'PROCESSED_INTERNALLY', 'MITIGATED', 'NOT_APPLICABLE'), toUpper(coalesce(item()?['status'], ''))), ", ""),
     ("an unrecognised alarm leaves no audit mark", "not recognised", "recognised"),
-    ("all severities selected still sends the filter", "[and(parameters('ImportCritical'), parameters('ImportHigh'), parameters('ImportMedium'), parameters('ImportLow'), parameters('ImportInfo'))]", "[and(parameters('ImportCritical'), parameters('ImportHigh'), parameters('ImportMedium'), parameters('ImportLow'), not(parameters('ImportInfo')))]"),
 ]
 
 
@@ -123,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="mutf-known-") as root:
                     missed.append(f"{rel}:{match.start()}: removed {value}")
         # The ARM-generated allowed lists contain the same values in selectable groups.
         template = json.loads(original)
-        for name in ("importAllowedStatuses", "importAllowedSeverities"):
+        for name in ("importAllowedStatuses",):
             expression = template["variables"][name]
             for match in re.finditer(r"json\('([^']+)'\)", expression):
                 values = json.loads(match.group(1))
@@ -141,15 +138,15 @@ with tempfile.TemporaryDirectory(prefix="mutf-known-") as root:
         with open(dst, "w", encoding="utf-8") as handle:
             handle.write(original)
 print(f"Known-value list deletions tested: {known_mutations}")
-if known_mutations != 212:
-    missed.append(f"Expected 212 known-value mutations, got {known_mutations}")
+if known_mutations != 182:
+    missed.append(f"Expected 182 known-value mutations, got {known_mutations}")
 
 FORM = os.path.join(REPO, "createUiDefinition.json")
 BARE = "not(steps('incidentSync').ImportOpen), not(steps('incidentSync').ImportOnHold)"
 FORM_MUTATIONS = [
     ("form: bare and operator in a visible expression", BARE, "not(steps('incidentSync').ImportOpen) and not(steps('incidentSync').ImportOnHold)"),
-    ("form: garbled visible expression", "[and(not(steps('incidentSync').ImportCritical)", "[@@and(not(steps('incidentSync').ImportCritical)"),
-    ("form: blocker watches the wrong checkbox", "not(steps('incidentSync').ImportClosed))]", "not(steps('incidentSync').ImportLow))]"),
+    ("form: garbled visible expression", "[and(not(steps('incidentSync').ImportOpen)", "[@@and(not(steps('incidentSync').ImportOpen)"),
+    ("form: blocker watches the wrong checkbox", "not(steps('incidentSync').ImportAllStatuses))]", "not(steps('incidentSync').ImportClosed))]"),
     ("form: blocker always visible", '"visible": "[and(not(steps(\'incidentSync\').ImportOpen)', '"visible": "[or(true(), not(steps(\'incidentSync\').ImportOpen)'),
 ]
 for label, old, new in FORM_MUTATIONS:

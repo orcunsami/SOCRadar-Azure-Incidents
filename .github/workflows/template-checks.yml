@@ -149,7 +149,7 @@ jobs:
       - name: The field-loss test actually fails when a field is lost
         run: python3 tests/mutate_field_loss.py
 
-      - name: Import status and severity selection reaches the SOCRadar call and the gates
+      - name: Import status selection reaches the SOCRadar call and the gates
         run: python3 tests/test_import_filters.py
 
       - name: The selection test actually fails when the selection breaks
