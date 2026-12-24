@@ -52,6 +52,9 @@ jobs:
       - name: Deployment form matches ARM parameters
         run: python3 tests/test_deployment_form.py
 
+      - name: Sensitive data masking
+        run: python3 tests/test_masking.py
+
       - name: Every Analytic Rule parses as YAML
         run: |
           set -e

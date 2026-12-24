@@ -39,12 +39,9 @@ def rules(path, all_statuses=False):
 def verify_ingestion(workspace, ruleset):
     with open(ROOT, encoding="ascii") as handle:
         template = json.load(handle)
-    transforms = {
-        r["name"]: r["properties"]["dataFlows"][0]["transformKql"]
-        for r in template["resources"] if r["type"] == "Microsoft.Insights/dataCollectionRules"
-    }
-    alarms = next(kql for name, kql in transforms.items() if "AlarmsDcrName" in name)
-    audit = next(kql for name, kql in transforms.items() if "AuditDcrName" in name)
+    # The unmasked (default) transforms; masked ones are covered in test_masking.py.
+    alarms = template["variables"]["alarmsTransformKql"]
+    audit = "source"
     raw = {
         "content": {
             "password": "sample-pass",

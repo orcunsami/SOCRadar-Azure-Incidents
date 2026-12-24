@@ -157,10 +157,17 @@ def check_parameter(name, parameter, control, reference, output):
         reference = f"if({daily}, {reference}, '{parameter['defaultValue']}')"
     elif name == "WorkspaceResourceGroup":
         assert control["visible"] == f"[{DIRECT_MODE}]", f"{name}: must be visible only in Direct mode"
+    elif name == "MaskSensitiveData":
+        assert control["visible"] == f"[not({DIRECT_MODE})]", f"{name}: must be hidden in Direct mode"
     elif name == "WorkspaceLocation":
         assert control["visible"] == f"[not({NEW_WORKSPACE})]", f"{name}: must be hidden when creating a workspace"
     else:
         assert control.get("visible", True) is True, f"{name}: input must be visible"
+    if name == "MaskSensitiveData":
+        # A hidden dropdown keeps its value, so Direct mode must force false.
+        assert output == (f"[if({DIRECT_MODE}, bool('false'), "
+                          "bool(coalesce(steps('features').MaskSensitiveData, 'false')))]"), f"{name}: output binding differs"
+        return
     assert output == f"[{reference}]", f"{name}: output binding differs"
 
 

@@ -71,8 +71,11 @@ for resource in root["resources"]:
     for stream, decl in (resource["properties"].get("streamDeclarations") or {}).items():
         stream_columns = {c["name"] for c in decl["columns"]}
         # Columns the transform adds (extend X =) belong to the table, not to the stream.
-        added = {m for flow in resource["properties"].get("dataFlows", [])
-                 for m in re.findall(r"extend (\w+) =", flow.get("transformKql") or "") if not m.startswith("_")}
+        # The alarm transform lives in a variable, because masking prepends to it.
+        kqls = [flow.get("transformKql") or "" for flow in resource["properties"].get("dataFlows", [])]
+        if "AlarmsDcrName" in resource["name"]:
+            kqls.append(root["variables"]["alarmsTransformKql"])
+        added = {m for kql in kqls for m in re.findall(r"extend (\w+) =", kql) if not m.startswith("_")}
         for table, columns in declared.items():
             if set(columns) - added == stream_columns - added:
                 break

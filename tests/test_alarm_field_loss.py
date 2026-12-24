@@ -59,7 +59,10 @@ def transforms(node):
 
 
 for rel in (ROOT, IMPORT, ALARMS, AUDIT):
-    for transform in transforms(load(rel)):
+    doc = load(rel)
+    # Transforms also live in variables, because masking prepends to them.
+    in_variables = [v for k, v in doc.get("variables", {}).items() if k.endswith("Kql")]
+    for transform in [*transforms(doc), *in_variables]:
         check(not re.search(r"\bdynamic\s*\(", transform, re.IGNORECASE),
               f"{rel}: transformKql must use parse_json instead of dynamic literals")
 
@@ -71,13 +74,12 @@ for rel in (ROOT, ALARMS):
     for name, typ in (("Content", "dynamic"), ("AlarmDetails", "dynamic"), ("AlarmPayload", "dynamic"),
                       ("ContentRemovedKeys", "dynamic"), ("ContentTruncated", "boolean"), ("AlarmText", "string")):
         check(columns.get(name) == typ, f"{rel}: incompatible schema for {name}")
-    flow = dcr["properties"]["dataFlows"][0]
-    check(flow["transformKql"] == ALARMS_TRANSFORM, f"{rel}: alarms transform must derive the original fields and size flag only")
+    check(template["variables"]["alarmsTransformKql"] == ALARMS_TRANSFORM, f"{rel}: alarms transform must derive the original fields and size flag only")
 
 for rel in (ROOT, AUDIT):
     template = load(rel)
     dcr = resource(template, "/dataCollectionRules", "AuditDcrName" if rel == ROOT else "SOCRadar-Audit-DCR")
-    check(dcr["properties"]["dataFlows"][0]["transformKql"] == "source", f"{rel}: audit transform must pass through FullAlarmJson")
+    check(dcr["properties"]["dataFlows"][0]["transformKql"].endswith("variables('auditMaskKql'), 'source')]"), f"{rel}: audit transform must pass through FullAlarmJson")
 
 for rel in (ROOT, IMPORT):
     template = load(rel)

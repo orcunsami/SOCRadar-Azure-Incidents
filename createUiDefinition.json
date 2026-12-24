@@ -466,6 +466,27 @@
             }
           },
           {
+            "name": "MaskSensitiveData",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Mask sensitive data",
+            "toolTip": "Stores passwords, card numbers, CVV and tokens as ******** in Azure. The record in SOCRadar is not changed.",
+            "defaultValue": "No",
+            "visible": "[not(equals(steps('incidentSync').IncidentMode, 'Direct'))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "No",
+                  "value": "false"
+                },
+                {
+                  "label": "Yes",
+                  "value": "true"
+                }
+              ]
+            }
+          },
+          {
             "name": "TableRetentionDays",
             "type": "Microsoft.Common.TextBox",
             "label": "Table retention (days)",
@@ -592,6 +613,7 @@
       "PollingIntervalMinutes": "[int(steps('schedule').PollingIntervalMinutes)]",
       "InitialLookbackMinutes": "[int(steps('schedule').InitialLookbackMinutes)]",
       "IncidentMode": "[steps('incidentSync').IncidentMode]",
+      "MaskSensitiveData": "[if(equals(steps('incidentSync').IncidentMode, 'Direct'), bool('false'), bool(coalesce(steps('features').MaskSensitiveData, 'false')))]",
       "ImportOpen": "[if(coalesce(steps('incidentSync').ImportAllStatuses, bool('true')), bool('false'), coalesce(steps('incidentSync').ImportOpen, bool('true')))]",
       "ImportOnHold": "[if(coalesce(steps('incidentSync').ImportAllStatuses, bool('true')), bool('false'), coalesce(steps('incidentSync').ImportOnHold, bool('false')))]",
       "ImportClosed": "[if(coalesce(steps('incidentSync').ImportAllStatuses, bool('true')), bool('false'), coalesce(steps('incidentSync').ImportClosed, bool('false')))]",

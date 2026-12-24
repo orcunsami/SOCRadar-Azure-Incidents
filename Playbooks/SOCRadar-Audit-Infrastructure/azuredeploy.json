@@ -17,6 +17,13 @@
             "type": "string",
             "metadata": { "description": "Region of the Log Analytics workspace (e.g., centralus, northeurope). This is the region of the WORKSPACE, which can differ from the region of the resource group you deploy into; read it from the workspace Overview blade rather than assuming. A wrong value fails the deployment with LinkedResourceNotFound: Linked Workspace ... was not found in location <region>; if the workspace name is correct, that error means this parameter is wrong." }
         },
+        "MaskSensitiveData": {
+            "type": "bool",
+            "defaultValue": false,
+            "metadata": {
+                "description": "Mask passwords, card numbers, CVV/PIN codes and secret, token and API key values as ******** before alarm data is stored in Azure. Only the Azure copy changes; the record in SOCRadar is not modified. Free text is masked on a best-effort basis. Applies to alarms written after deployment."
+            }
+        },
         "TableRetentionDays": {
             "type": "int",
             "defaultValue": 30,
@@ -26,6 +33,7 @@
         }
     },
     "variables": {
+        "auditMaskKql": "source | extend FullAlarmJson = replace(@'(?i)((?:password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|cvv2?|cvc2?|(?:\\b|\\\\[nrt])pin(?:[ _-]?code)?)\\**\\s*[:=]\\**(?:\\s|\\\\[nrt])*)(?:\\\\[^nrt]|[^\\s\"\\\\*&,;])(?:\\\\[^nrt]|[^\\s\"\\\\])*', @'\\1********', replace(@'(?i)((?:\\b|\\\\[nrt])(?:card[ _-]?(?:number|no)|cc[ _-]?number)\\b\\**\\s*[:=]\\**(?:\\s|\\\\[nrt])*)\\d(?:[\\d -]*\\d)?', @'\\1********', replace(@'(://[^/\\s\"\\\\:@?#]+:)[^/\\s\"\\\\@?#*]+@', @'\\1********@', replace(@'(?i)([?&](?:[a-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)|cvv2?|cvc2?|pin)=)[^&\\s\"\\\\*]+', @'\\1********', replace(@'(\\\\[nrt]|^|[A-Za-z* ][:,]|[^0-9A-Za-z_:,.\\\\\\[\\-/])(?:(?:4\\d{3}|5[0-8]\\d{2}|2[2-7]\\d{2}|6\\d{3})(?:[ -]?\\d{4}){2}[ -]?\\d{1,4}(?:[ -]?\\d{1,3})?|3[47]\\d{2}[ -]?\\d{6}[ -]?\\d{5})\\b', @'\\1********', replace(@'(?i)(\"(?:(?:(?:raw|cred|clear_text|user|new|old)_)?(?:password|passwd|pwd)|card[_ -]?(?:number|no)|credit[_ -]?card(?:[_ -]?number)?|cc[_ -]?number|cvv2?|cvc2?|pin(?:[_ -]?code)?|(?:client[_ -]?)?secret(?:[_ -]?(?:access[_ -]?)?key)?|(?:(?:access|refresh|auth|session|security|bearer|api)[_ -]?)?token|api[_ -]?key|private[_ -]?key|access[_ -]?key|authorization)\"\\s*:\\s*)(?:\"(?:[^\"\\\\]|\\\\.)+\"|-?\\d[\\d.eE+-]*|\\[(?:\"(?:[^\"\\\\]|\\\\.)*\"|[^\\[\\]\"])+\\])', @'\\1\"********\"', tostring(FullAlarmJson)))))))",
         "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]"
     },
     "resources": [
@@ -103,7 +111,7 @@
                     {
                         "streams": [ "Custom-SOCRadarAuditLog_CL" ],
                         "destinations": [ "workspace" ],
-                        "transformKql": "source",
+                        "transformKql": "[if(parameters('MaskSensitiveData'), variables('auditMaskKql'), 'source')]",
                         "outputStream": "Custom-SOCRadarAuditLog_CL"
                     }
                 ]

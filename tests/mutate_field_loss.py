@@ -24,9 +24,9 @@ def kql_edit(old, new):
     def mutate(t):
         for r in t["resources"]:
             if r["type"] == "Microsoft.Insights/dataCollectionRules" and "AlarmsDcrName" in r["name"]:
-                flow = r["properties"]["dataFlows"][0]
-                assert old in flow["transformKql"], old
-                flow["transformKql"] = flow["transformKql"].replace(old, new, 1)
+                kql = t["variables"]["alarmsTransformKql"]
+                assert old in kql, old
+                t["variables"]["alarmsTransformKql"] = kql.replace(old, new, 1)
     return mutate
 
 

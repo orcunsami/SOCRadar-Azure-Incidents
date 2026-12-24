@@ -131,6 +131,13 @@
                 "description": "AlertBacked (default): the import writes alarms to the SOCRadar_Alarms_CL table and a scheduled analytics rule raises one alert and one incident per alarm, so the incidents also appear in the Microsoft Defender portal. It needs the workspace in this resource group; the alarms table is deployed with it. Direct: the import Logic App creates one Microsoft Sentinel incident per SOCRadar alarm; these incidents are not synced to the Microsoft Defender portal. Use Direct when the workspace is in another resource group."
             }
         },
+        "MaskSensitiveData": {
+            "type": "bool",
+            "defaultValue": false,
+            "metadata": {
+                "description": "Mask passwords, card numbers, CVV/PIN codes and secret, token and API key values as ******** before alarm data is stored in Azure. Only the Azure copy changes; the record in SOCRadar is not modified. Free text is masked on a best-effort basis. Applies to alarms written after deployment."
+            }
+        },
         "EnableAuditLogging": {
             "type": "bool",
             "defaultValue": true,
@@ -215,10 +222,13 @@
         "SyncPlaybookName": "SOCRadar-Alarm-Sync",
         "AuditTableName": "SOCRadarAuditLog_CL",
         "AuditDcrName": "SOCRadar-Audit-DCR",
+        "auditMaskKql": "source | extend FullAlarmJson = replace(@'(?i)((?:password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|cvv2?|cvc2?|(?:\\b|\\\\[nrt])pin(?:[ _-]?code)?)\\**\\s*[:=]\\**(?:\\s|\\\\[nrt])*)(?:\\\\[^nrt]|[^\\s\"\\\\*&,;])(?:\\\\[^nrt]|[^\\s\"\\\\])*', @'\\1********', replace(@'(?i)((?:\\b|\\\\[nrt])(?:card[ _-]?(?:number|no)|cc[ _-]?number)\\b\\**\\s*[:=]\\**(?:\\s|\\\\[nrt])*)\\d(?:[\\d -]*\\d)?', @'\\1********', replace(@'(://[^/\\s\"\\\\:@?#]+:)[^/\\s\"\\\\@?#*]+@', @'\\1********@', replace(@'(?i)([?&](?:[a-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)|cvv2?|cvc2?|pin)=)[^&\\s\"\\\\*]+', @'\\1********', replace(@'(\\\\[nrt]|^|[A-Za-z* ][:,]|[^0-9A-Za-z_:,.\\\\\\[\\-/])(?:(?:4\\d{3}|5[0-8]\\d{2}|2[2-7]\\d{2}|6\\d{3})(?:[ -]?\\d{4}){2}[ -]?\\d{1,4}(?:[ -]?\\d{1,3})?|3[47]\\d{2}[ -]?\\d{6}[ -]?\\d{5})\\b', @'\\1********', replace(@'(?i)(\"(?:(?:(?:raw|cred|clear_text|user|new|old)_)?(?:password|passwd|pwd)|card[_ -]?(?:number|no)|credit[_ -]?card(?:[_ -]?number)?|cc[_ -]?number|cvv2?|cvc2?|pin(?:[_ -]?code)?|(?:client[_ -]?)?secret(?:[_ -]?(?:access[_ -]?)?key)?|(?:(?:access|refresh|auth|session|security|bearer|api)[_ -]?)?token|api[_ -]?key|private[_ -]?key|access[_ -]?key|authorization)\"\\s*:\\s*)(?:\"(?:[^\"\\\\]|\\\\.)+\"|-?\\d[\\d.eE+-]*|\\[(?:\"(?:[^\"\\\\]|\\\\.)*\"|[^\\[\\]\"])+\\])', @'\\1\"********\"', tostring(FullAlarmJson)))))))",
         "AuditStreamName": "Custom-SOCRadarAuditLog_CL",
         "DceName": "SOCRadar-DCE",
         "AlarmsTableName": "SOCRadar_Alarms_CL",
         "AlarmsDcrName": "SOCRadar-Alarms-DCR",
+        "alarmsTransformKql": "source | extend Content = AlarmPayload['content'] | extend AlarmDetails = AlarmPayload | extend ContentRemovedKeys = parse_json('[]') | extend ContentTruncated = (strlen(tostring(Content)) > 64000 or strlen(tostring(AlarmDetails)) > 64000 or strlen(tostring(AlarmPayload)) > 64000 or strlen(AlarmText) > 64000)",
+        "alarmsMaskKql": " | extend AlarmPayload = parse_json(replace(@'(?i)((?:password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|cvv2?|cvc2?|(?:\\b|\\\\[nrt])pin(?:[ _-]?code)?)\\**\\s*[:=]\\**(?:\\s|\\\\[nrt])*)(?:\\\\[^nrt]|[^\\s\"\\\\*&,;])(?:\\\\[^nrt]|[^\\s\"\\\\])*', @'\\1********', replace(@'(?i)((?:\\b|\\\\[nrt])(?:card[ _-]?(?:number|no)|cc[ _-]?number)\\b\\**\\s*[:=]\\**(?:\\s|\\\\[nrt])*)\\d(?:[\\d -]*\\d)?', @'\\1********', replace(@'(://[^/\\s\"\\\\:@?#]+:)[^/\\s\"\\\\@?#*]+@', @'\\1********@', replace(@'(?i)([?&](?:[a-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)|cvv2?|cvc2?|pin)=)[^&\\s\"\\\\*]+', @'\\1********', replace(@'(\\\\[nrt]|^|[A-Za-z* ][:,]|[^0-9A-Za-z_:,.\\\\\\[\\-/])(?:(?:4\\d{3}|5[0-8]\\d{2}|2[2-7]\\d{2}|6\\d{3})(?:[ -]?\\d{4}){2}[ -]?\\d{1,4}(?:[ -]?\\d{1,3})?|3[47]\\d{2}[ -]?\\d{6}[ -]?\\d{5})\\b', @'\\1********', replace(@'(?i)(\"(?:(?:(?:raw|cred|clear_text|user|new|old)_)?(?:password|passwd|pwd)|card[_ -]?(?:number|no)|credit[_ -]?card(?:[_ -]?number)?|cc[_ -]?number|cvv2?|cvc2?|pin(?:[_ -]?code)?|(?:client[_ -]?)?secret(?:[_ -]?(?:access[_ -]?)?key)?|(?:(?:access|refresh|auth|session|security|bearer|api)[_ -]?)?token|api[_ -]?key|private[_ -]?key|access[_ -]?key|authorization)\"\\s*:\\s*)(?:\"(?:[^\"\\\\]|\\\\.)+\"|-?\\d[\\d.eE+-]*|\\[(?:\"(?:[^\"\\\\]|\\\\.)*\"|[^\\[\\]\"])+\\])', @'\\1\"********\"', tostring(AlarmPayload)))))))) | extend AlarmText = replace(@'(?i)((?:password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|cvv2?|cvc2?|(?:\\b|\\\\[nrt])pin(?:[ _-]?code)?)\\**\\s*[:=]\\**(?:\\s|\\\\[nrt])*)(?:\\\\[^nrt]|[^\\s\"\\\\*&,;])(?:\\\\[^nrt]|[^\\s\"\\\\])*', @'\\1********', replace(@'(?i)((?:\\b|\\\\[nrt])(?:card[ _-]?(?:number|no)|cc[ _-]?number)\\b\\**\\s*[:=]\\**(?:\\s|\\\\[nrt])*)\\d(?:[\\d -]*\\d)?', @'\\1********', replace(@'(://[^/\\s\"\\\\:@?#]+:)[^/\\s\"\\\\@?#*]+@', @'\\1********@', replace(@'(?i)([?&](?:[a-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)|cvv2?|cvc2?|pin)=)[^&\\s\"\\\\*]+', @'\\1********', replace(@'(\\\\[nrt]|^|[A-Za-z* ][:,]|[^0-9A-Za-z_:,.\\\\\\[\\-/])(?:(?:4\\d{3}|5[0-8]\\d{2}|2[2-7]\\d{2}|6\\d{3})(?:[ -]?\\d{4}){2}[ -]?\\d{1,4}(?:[ -]?\\d{1,3})?|3[47]\\d{2}[ -]?\\d{6}[ -]?\\d{5})\\b', @'\\1********', AlarmText))))) | extend IoCUrl1 = replace(@'(?i)((?:password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|cvv2?|cvc2?|(?:\\b|\\\\[nrt])pin(?:[ _-]?code)?)\\**\\s*[:=]\\**(?:\\s|\\\\[nrt])*)(?:\\\\[^nrt]|[^\\s\"\\\\*&,;])(?:\\\\[^nrt]|[^\\s\"\\\\])*', @'\\1********', replace(@'(?i)((?:\\b|\\\\[nrt])(?:card[ _-]?(?:number|no)|cc[ _-]?number)\\b\\**\\s*[:=]\\**(?:\\s|\\\\[nrt])*)\\d(?:[\\d -]*\\d)?', @'\\1********', replace(@'(://[^/\\s\"\\\\:@?#]+:)[^/\\s\"\\\\@?#*]+@', @'\\1********@', replace(@'(?i)([?&](?:[a-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)|cvv2?|cvc2?|pin)=)[^&\\s\"\\\\*]+', @'\\1********', replace(@'(\\\\[nrt]|^|[A-Za-z* ][:,]|[^0-9A-Za-z_:,.\\\\\\[\\-/])(?:(?:4\\d{3}|5[0-8]\\d{2}|2[2-7]\\d{2}|6\\d{3})(?:[ -]?\\d{4}){2}[ -]?\\d{1,4}(?:[ -]?\\d{1,3})?|3[47]\\d{2}[ -]?\\d{6}[ -]?\\d{5})\\b', @'\\1********', IoCUrl1)))))",
         "AlarmsStreamName": "Custom-SOCRadar_Alarms_CL",
         "WorkbookName": "SOCRadar-Analytics-Workbook",
         "SentinelContributorRoleId": "ab8e14d6-4a74-4a29-9ba8-549422addade",
@@ -252,6 +262,44 @@
         "importAllowedStatuses": "[concat(if(variables('importSelectOpen'), json('[\"OPEN\"]'), json('[]')), if(variables('importSelectOnHold'), json('[\"INVESTIGATING\",\"PENDING_INFO\",\"LEGAL_REVIEW\",\"VENDOR_ASSESSMENT\"]'), json('[]')), if(variables('importSelectClosed'), json('[\"RESOLVED\",\"FALSE_POSITIVE\",\"DUPLICATE\",\"PROCESSED_INTERNALLY\",\"MITIGATED\",\"NOT_APPLICABLE\"]'), json('[]')))]"
     },
     "resources": [
+        {
+            "comments": "Masking is only supported in the Defender compatible mode: Direct mode writes incident text from the Logic App, which the data collection rule cannot mask. Fails the deployment before anything is created.",
+            "condition": "[and(parameters('MaskSensitiveData'), equals(parameters('IncidentMode'), 'Direct'))]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2021-04-01",
+            "name": "precheck-mask-mode",
+            "properties": {
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                    "scope": "inner"
+                },
+                "parameters": {
+                    "IncidentMode": {
+                        "value": "[parameters('IncidentMode')]"
+                    }
+                },
+                "template": {
+                    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                    "contentVersion": "1.0.0.0",
+                    "parameters": {
+                        "IncidentMode": {
+                            "type": "string",
+                            "allowedValues": [
+                                "AlertBacked"
+                            ],
+                            "metadata": {
+                                "description": "MaskSensitiveData=true needs IncidentMode=AlertBacked (Defender compatible). Direct mode would store incident text unmasked. Choose Defender compatible, or set MaskSensitiveData to false."
+                            }
+                        }
+                    },
+                    "resources": []
+                }
+            },
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]"
+            ]
+        },
         {
             "comments": "Resolves the existing workspace before any resource is created. A condition:false resource counts as a satisfied dependency in ARM, so depending on the workspace resource itself does not stop the deployment when WorkspaceName does not exist and DeployNewWorkspace is false -- it would create the storage account, the data collection endpoint, the API connection, the workbook and the Sync playbook and only then fail. This checks that the workspace EXISTS and nothing else. It does not check the deploying principal's roleAssignments/write permission, and it cannot check whether the workspace already carries role assignments from an earlier install, which fail later with RoleAssignmentUpdateNotPermitted after resources have been created -- ARM can assert that a resource exists, not that it is absent. See README, 'Redeploy to fix a failed deployment'.",
             "condition": "[not(variables('deployWorkspace'))]",
@@ -341,7 +389,10 @@
             "apiVersion": "2023-09-01",
             "name": "[parameters('WorkspaceName')]",
             "location": "[parameters('WorkspaceLocation')]",
-            "properties": {}
+            "properties": {},
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]"
+            ]
         },
         {
             "condition": "[not(variables('isExternalWorkspace'))]",
@@ -352,6 +403,7 @@
             "dependsOn": [
                 "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "plan": {
@@ -372,6 +424,7 @@
             "dependsOn": [
                 "[resourceId('Microsoft.OperationsManagement/solutions', concat('SecurityInsights(', parameters('WorkspaceName'), ')'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {}
@@ -385,6 +438,7 @@
                 "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]",
                 "[resourceId('Microsoft.OperationsManagement/solutions', concat('SecurityInsights(', parameters('WorkspaceName'), ')'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -451,6 +505,7 @@
             "dependsOn": [
                 "[resourceId('Microsoft.OperationalInsights/workspaces/tables', parameters('WorkspaceName'), variables('AuditTableName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "kind": "Direct",
@@ -514,7 +569,7 @@
                         "destinations": [
                             "workspace"
                         ],
-                        "transformKql": "source",
+                        "transformKql": "[if(parameters('MaskSensitiveData'), variables('auditMaskKql'), 'source')]",
                         "outputStream": "[variables('AuditStreamName')]"
                     }
                 ]
@@ -534,6 +589,7 @@
             },
             "dependsOn": [
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ]
         },
@@ -546,6 +602,7 @@
                 "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]",
                 "[resourceId('Microsoft.OperationsManagement/solutions', concat('SecurityInsights(', parameters('WorkspaceName'), ')'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -658,6 +715,7 @@
                 "[resourceId('Microsoft.Insights/dataCollectionEndpoints', variables('DceName'))]",
                 "[resourceId('Microsoft.OperationalInsights/workspaces/tables', parameters('WorkspaceName'), variables('AlarmsTableName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -741,7 +799,7 @@
                         "destinations": [
                             "workspace"
                         ],
-                        "transformKql": "source | extend Content = AlarmPayload['content'] | extend AlarmDetails = AlarmPayload | extend ContentRemovedKeys = parse_json('[]') | extend ContentTruncated = (strlen(tostring(Content)) > 64000 or strlen(tostring(AlarmDetails)) > 64000 or strlen(tostring(AlarmPayload)) > 64000 or strlen(AlarmText) > 64000)",
+                        "transformKql": "[if(parameters('MaskSensitiveData'), concat('source', variables('alarmsMaskKql'), substring(variables('alarmsTransformKql'), 6)), variables('alarmsTransformKql'))]",
                         "outputStream": "[variables('AlarmsStreamName')]"
                     }
                 ]
@@ -763,6 +821,7 @@
             },
             "dependsOn": [
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ]
         },
@@ -775,6 +834,7 @@
                 "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]",
                 "[resourceId('Microsoft.OperationsManagement/solutions', concat('SecurityInsights(', parameters('WorkspaceName'), ')'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -816,6 +876,7 @@
                 "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]",
                 "[resourceId('Microsoft.OperationsManagement/solutions', concat('SecurityInsights(', parameters('WorkspaceName'), ')'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -857,6 +918,7 @@
                 "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]",
                 "[resourceId('Microsoft.OperationsManagement/solutions', concat('SecurityInsights(', parameters('WorkspaceName'), ')'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -898,6 +960,7 @@
                 "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]",
                 "[resourceId('Microsoft.OperationsManagement/solutions', concat('SecurityInsights(', parameters('WorkspaceName'), ')'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -939,6 +1002,7 @@
                 "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]",
                 "[resourceId('Microsoft.OperationsManagement/solutions', concat('SecurityInsights(', parameters('WorkspaceName'), ')'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -988,6 +1052,7 @@
             },
             "dependsOn": [
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ]
         },
@@ -998,6 +1063,7 @@
             "dependsOn": [
                 "[resourceId('Microsoft.Storage/storageAccounts', variables('checkpointStorageAccountName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ]
         },
@@ -1008,6 +1074,7 @@
             "dependsOn": [
                 "[resourceId('Microsoft.Storage/storageAccounts/tableServices', variables('checkpointStorageAccountName'), 'default')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ]
         },
@@ -1020,6 +1087,7 @@
                 "[resourceId('Microsoft.Logic/workflows', variables('ImportPlaybookName'))]",
                 "[resourceId('Microsoft.Storage/storageAccounts', variables('checkpointStorageAccountName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -1043,6 +1111,7 @@
             },
             "dependsOn": [
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ]
         },
@@ -1053,6 +1122,7 @@
             "name": "[variables('ImportScheduleReaderName')]",
             "dependsOn": [
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -1129,6 +1199,7 @@
                 "[resourceId('Microsoft.Insights/dataCollectionRules', variables('AlarmsDcrName'))]",
                 "[resourceId('Microsoft.Storage/storageAccounts/tableServices/tables', variables('checkpointStorageAccountName'), 'default', variables('checkpointTableName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -3802,6 +3873,7 @@
                 "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]",
                 "[resourceId('Microsoft.Web/connections', variables('SentinelConnectionName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -4494,6 +4566,7 @@
             "dependsOn": [
                 "[resourceId('Microsoft.Logic/workflows', variables('ImportPlaybookName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -4511,6 +4584,7 @@
             "dependsOn": [
                 "[resourceId('Microsoft.Logic/workflows', variables('ImportPlaybookName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -4529,6 +4603,7 @@
                 "[resourceId('Microsoft.Logic/workflows', variables('ImportPlaybookName'))]",
                 "[resourceId('Microsoft.Insights/dataCollectionRules', variables('AuditDcrName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -4547,6 +4622,7 @@
                 "[resourceId('Microsoft.Logic/workflows', variables('ImportPlaybookName'))]",
                 "[resourceId('Microsoft.Insights/dataCollectionRules', variables('AlarmsDcrName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -4564,6 +4640,7 @@
             "dependsOn": [
                 "[resourceId('Microsoft.Logic/workflows', variables('SyncPlaybookName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -4582,6 +4659,7 @@
                 "[resourceId('Microsoft.Logic/workflows', variables('ImportPlaybookName'))]",
                 "[resourceId('Microsoft.Logic/workflows', variables('SyncPlaybookName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
@@ -4642,6 +4720,7 @@
                 "[resourceId('Microsoft.OperationalInsights/workspaces/providers/onboardingStates', parameters('WorkspaceName'), 'Microsoft.SecurityInsights', 'default')]",
                 "[resourceId('Microsoft.Logic/workflows', variables('ImportPlaybookName'))]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-external-workspace')]",
+                "[resourceId('Microsoft.Resources/deployments', 'precheck-mask-mode')]",
                 "[resourceId('Microsoft.Resources/deployments', 'precheck-workspace-exists')]"
             ],
             "properties": {
