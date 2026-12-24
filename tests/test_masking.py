@@ -2,7 +2,8 @@
 """Checks for the MaskSensitiveData option (synthetic data only, no Azure access).
 
 The masking rules are read out of the templates' own KQL and replayed with Python's re,
-which treats these patterns like the RE2 engine behind KQL replace().
+The patterns use only syntax that
+behaved the same in a data collection rule fed synthetic rows.
 
 Run: python3 tests/test_masking.py
 """
@@ -52,10 +53,11 @@ def serialize(value):
 TEXT = ("Open https://a.example.com/x?token=SYNTOKEN1&id=7\n"
         "Password: SynPw!9\n**Password**: SynPw2\nCard: 4111 1111 1111 1111\nMaestro 6759649826438453\n"
         "CVV:        987\nCard Number: 1234567812345678\npin=4321\nAWS secret_token: SYNSECRET\n"
+        "4111111111111111|||321\n4111111111111111|12|2029|654\n"
         "user bob@example.com ip 10.1.2.3 hash 4111111111111111aaaa id 1700000000000")
 TEXT_SECRETS = ["SYNTOKEN1", "SynPw!9", "SynPw2", "4111 1111", "6759649826438453", "987", "1234567812345678",
-                "4321", "SYNSECRET"]
-TEXT_KEPT = ["bob@example.com", "10.1.2.3", "4111111111111111aaaa", "1700000000000", "https://a.example.com/x?",
+                "4321", "SYNSECRET", "321", "654"]
+TEXT_KEPT = ["|12|2029|", "bob@example.com", "10.1.2.3", "4111111111111111aaaa", "1700000000000", "https://a.example.com/x?",
              "&id=7"]
 CONTENT = {
     "card_number": "6011000990139424", "cvv": 987, "PIN": "1234", "api_key": "SYNKEY", "token": ["SYNA", "SYNB"],

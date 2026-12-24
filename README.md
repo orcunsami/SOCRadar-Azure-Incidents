@@ -400,7 +400,7 @@ SOCRadar_Alarms_CL
 
 ## Masking sensitive data
 
-Set **Mask sensitive data** to **Yes** under **Additional features** (`MaskSensitiveData=true`) to keep secrets out of Azure. The data collection rule replaces them with `********` before anything is written, so Log Analytics, Microsoft Sentinel and Microsoft Defender never hold the clear value. The default is **No**, which leaves the data as it is. It works only in **Defender compatible** mode (`IncidentMode=AlertBacked`); with `Direct` the portal hides the option and an ARM deployment that sets it fails before anything is created.
+Set **Mask sensitive data** to **Yes** under **Additional features** (`MaskSensitiveData=true`) to keep secrets out of Azure. The data collection rule replaces them with `********` before anything is written, so the alarm and audit tables, and the incidents built from them, hold the masked value. The default is **No**, which leaves the data as it is. It works only in **Defender compatible** mode (`IncidentMode=AlertBacked`); with `Direct` the portal hides the option and an ARM deployment that sets it fails before anything is created.
 
 **Masked in every alarm field with one of these names** (any letter case; `_`, `-` or a space between words), in the alarms table and in the audit log:
 
@@ -408,17 +408,19 @@ Set **Mask sensitive data** to **Yes** under **Additional features** (`MaskSensi
 - cards: `card_number`, `card_no`, `credit_card`, `credit_card_number`, `cc_number`, `cvv`, `cvv2`, `cvc`, `cvc2`, `pin`, `pin_code`
 - secrets: `secret`, `client_secret`, `secret_key`, `secret_access_key`, `token`, `access_token`, `refresh_token`, `auth_token`, `session_token`, `security_token`, `bearer_token`, `api_token`, `api_key`, `private_key`, `access_key`, `authorization`
 
-**In free text** (the alarm text, URLs and other text values) masking is **best effort**: it catches labelled values such as `Password: x` or `CVV: 123`, secret query parameters and passwords in URLs, and numbers that look like payment cards.
+**In free text** (the alarm text, URLs and other text values) masking is **best effort**: it catches labelled values such as `Password: x` or `CVV: 123`, secret query parameters and passwords in URLs, numbers that look like payment cards, and the CVV in `card|||cvv` or `card|month|year|cvv` lines.
 
 **Not masked:** IP addresses, domains, URLs (apart from the secrets inside them), hashes (including password hashes such as `cred_password_sha256` and `cred_password_ntlm`), email addresses, user names, dates and alarm IDs.
 
 Limits:
 
-- A secret written without a label, in a table, or in another layout in free text is not recognised. A password containing spaces can leave its tail behind.
+- A secret written without a label, in a table, or in another layout in free text is not recognised. Field names are matched whole: a longer name such as `db_password` or `next_token` is not. A password containing spaces can leave its tail behind.
 - A masked token inside a link (for example a signed screenshot URL) makes that link stop working in Azure.
 - It applies only to alarms written after you turn it on. Rows already in the workspace stay as they are.
 - The original values stay in SOCRadar. Nothing is changed there.
 - **Logic App run history is not masked.** It keeps the SOCRadar API responses as received, for anyone who can read the Logic App. Limit who has that access.
+- With IoC extraction on, the import also sends the alarm text (base64 encoded, not masked) to the workspace as a Log Analytics query. If you have query auditing (`LAQueryLogs`) enabled, that text is kept there; set `EnableIoCEnrichment` to `false` if that is not acceptable.
+- When you deploy the Alarms and Audit infrastructure templates separately, set `MaskSensitiveData` on both. Only the one-click template rejects it together with `Direct` mode.
 
 ## Incident Labels
 
