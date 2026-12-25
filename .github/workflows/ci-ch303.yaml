@@ -1,0 +1,167 @@
+name: SOCRadar CH 3.0.3 temporary CI
+
+on:
+  push:
+    branches: [ci-ch303]
+
+permissions:
+  contents: read
+
+env:
+  TIP: ac9672a99a6572da588c888400b03b4c3204de36
+  BASE: 930df48470584d6400b46e63734f06ed34ae4021
+
+jobs:
+  dotnet:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: KqlValidations, sdk: 8.0.x, project: KqlvalidationsTests/Kqlvalidations.Tests.csproj }
+          - { name: DetectionSchema, sdk: 3.1.401, project: detectionTemplateSchemaValidation/DetectionTemplateSchemaValidation.Tests.csproj }
+          - { name: NonAscii, sdk: 3.1.401, project: NonAsciiValidationsTests/NonAsciiValidations.Tests.csproj }
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: orcunsami/Azure-Sentinel, ref: "${{ env.TIP }}", fetch-depth: 0, filter: "blob:none" }
+      - run: git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch -q --filter=blob:none https://github.com/Azure/Azure-Sentinel.git "$BASE"
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "${{ matrix.sdk }}" }
+      - run: dotnet test .script/tests/${{ matrix.project }} --configuration Release
+
+  validator:
+    name: ${{ matrix.script }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        script:
+          - documentsLinkValidator
+          - jsonFileValidator
+          - yamlFileValidator
+          - logoValidator
+          - playbooksValidator
+          - workbooksTemplateValidator
+          - workbooksMetadataValidator
+          - SolutionValidations/solutionValidator
+          - contentValidator
+          - sampleDataValidator
+          - idChangeValidator
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: orcunsami/Azure-Sentinel, ref: "${{ env.TIP }}", fetch-depth: 0, filter: "blob:none" }
+      - run: git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch -q --filter=blob:none https://github.com/Azure/Azure-Sentinel.git "$BASE"
+      - run: git branch -q pr_base_branch "$BASE" && git branch -q pr_head_branch HEAD
+      - uses: actions/setup-node@v4
+        with: { node-version: ">=22.23.4" }
+      - run: npm install --ignore-scripts
+      - run: npm run tsc
+      - name: Local changed-file list (no pull request exists yet)
+        run: |
+          cat > .script/utils/gitHubWrapper.js <<'JS'
+          import { execFileSync } from "child_process";
+          import * as logger from "./logger.js";
+          import "./stringExtenssions.js";
+          const BASE = "930df48470";
+          const STATUS = { A: "added", M: "modified", D: "removed" };
+          export async function GetPRDetails() {
+            return { number: 0, head: { ref: "socradar-v303" }, base: { ref: "master" }, title: "SOCRadar 3.0.3", body: "" };
+          }
+          export async function GetPullRequestFiles() {
+            return execFileSync("git", ["diff", "--name-status", "--no-renames", BASE, "HEAD"], { encoding: "utf8" })
+              .split("\n").filter(Boolean)
+              .map((line) => ({ status: STATUS[line[0]], filename: line.slice(2) }));
+          }
+          export async function GetDiffFiles(fileKinds, fileTypeSuffixes, filePathFolderPreffixes) {
+            const files = (await GetPullRequestFiles())
+              .filter((c) => fileKinds.map((k) => k.toLowerCase()).includes(c.status))
+              .map((c) => c.filename)
+              .filter((p) => fileTypeSuffixes === undefined || p.endsWithAny(fileTypeSuffixes))
+              .filter((p) => filePathFolderPreffixes === undefined || p.startsWithAny(filePathFolderPreffixes))
+              .filter((p) => p.indexOf(".script/tests") === -1);
+            console.log(`${files.length} files changed in current PR after filter.`);
+            if (files.length === 0) logger.logWarning("No changed files in current PR after files filter.");
+            return files;
+          }
+          JS
+      - run: node .script/${{ matrix.script }}.js
+        env: { REPO_OWNER: Azure, REPO_NAME: Azure-Sentinel }
+
+  validate-js:
+    name: validate.js
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: orcunsami/Azure-Sentinel, ref: "${{ env.TIP }}", fetch-depth: 0, filter: "blob:none" }
+      - run: git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch -q --filter=blob:none https://github.com/Azure/Azure-Sentinel.git "$BASE"
+      - run: git branch -f master "$BASE"
+      - uses: actions/setup-node@v4
+        with: { node-version: ">=22.23.4" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.x" }
+      - run: pip install pyyaml jsonschema && npm install --ignore-scripts && npm run tsc
+      - run: node .script/local-validation/validate.js --diff "$BASE" --skip kql,detection-schema,non-ascii
+        env: { PYTHONPATH: "${{ github.workspace }}/Tools/SentinelToXDRMigration" }
+
+  arm-ttk:
+    name: ARM-TTK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: orcunsami/Azure-Sentinel, ref: "${{ env.TIP }}", fetch-depth: 0, filter: "blob:none" }
+      - run: git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch -q --filter=blob:none https://github.com/Azure/Azure-Sentinel.git "$BASE"
+      - run: docker build --progress=plain -f .github/actions/Dockerfile --build-arg SolutionName=SOCRadar --build-arg mainTemplateChanged=true --build-arg createUiChanged=true .
+
+  package-v31:
+    name: createSolutionV3_1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: orcunsami/Azure-Sentinel, ref: "${{ env.TIP }}", fetch-depth: 0, filter: "blob:none" }
+      - run: git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch -q --filter=blob:none https://github.com/Azure/Azure-Sentinel.git "$BASE"
+      - shell: pwsh
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module powershell-yaml -Force
+          ./Tools/Create-Azure-Sentinel-Solution/V3/createSolutionV3_1.ps1 -SolutionDataFolderPath ./Solutions/SOCRadar/Data -VersionMode local -VersionBump none
+      - if: always()
+        run: git status --short && git diff --stat && git diff -- Solutions/SOCRadar/Package/createUiDefinition.json Solutions/SOCRadar/Package/mainTemplate.json | head -400
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-v31
+          path: Solutions/SOCRadar/Package
+
+  links:
+    name: package links
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: orcunsami/Azure-Sentinel, ref: "${{ env.TIP }}", fetch-depth: 0, filter: "blob:none" }
+      - run: git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch -q --filter=blob:none https://github.com/Azure/Azure-Sentinel.git "$BASE"
+      - name: Every http(s) link of the package (403/429 are reported, 404 fails)
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, sys, zipfile
+          z = zipfile.ZipFile("Solutions/SOCRadar/Package/3.0.3.zip")
+          text = "".join(z.read(n).decode() for n in z.namelist())
+          urls = sorted({u.rstrip(".,);:") for u in re.findall(r"""https?://[^\s"'<>\\`\]\[]+""", text)})
+          # API base addresses used by the playbooks, not links
+          skip = ("api.loganalytics", "monitor.azure.com", "storage.azure.com", "/api/ioc_enrichment/", "{", "@")
+          bad = 0
+          for u in urls:
+              if any(s in u for s in skip):
+                  continue
+              code = subprocess.run(["curl", "-s", "-o", "/dev/null", "-L", "--max-time", "25", "-w", "%{http_code}", "-A",
+                                     "Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0 Safari/537.36", u], capture_output=True, text=True).stdout
+              print(code, u)
+              bad += code == "404"
+          sys.exit(1 if bad else 0)
+          PY
