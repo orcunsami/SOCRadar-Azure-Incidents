@@ -3831,7 +3831,7 @@
         },
         "statusFilter": {
             "type": "string",
-            "value": "[concat(if(variables('importEveryStatus'), 'All statuses', concat('Statuses: ', if(variables('importSelectOpen'), 'Open ', ''), if(variables('importSelectOnHold'), 'On hold ', ''), if(variables('importSelectClosed'), 'Closed', ''))), ' | severities: ', if(variables('importEverySeverity'), 'all', 'selected'))]"
+            "value": "[concat(if(variables('importEveryStatus'), 'All statuses', concat('Statuses: ', if(variables('importSelectOpen'), 'Open ', ''), if(variables('importSelectOnHold'), 'On hold ', ''), if(variables('importSelectClosed'), 'Closed', ''))))]"
         },
         "auditLoggingEnabled": {
             "type": "bool",
