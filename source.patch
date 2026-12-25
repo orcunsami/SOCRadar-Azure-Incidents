@@ -1,0 +1,801 @@
+diff --git a/Sample Data/Custom/SOCRadar_Alarms_CL.json b/Sample Data/Custom/SOCRadar_Alarms_CL.json
+index e955d3ee62..c9733e20fd 100644
+--- a/Sample Data/Custom/SOCRadar_Alarms_CL.json	
++++ b/Sample Data/Custom/SOCRadar_Alarms_CL.json	
+@@ -11,18 +11,28 @@
+         "AlarmText": "Exposed credentials detected for domain example.com with 42 user accounts found on a dark web marketplace.",
+         "AlarmDate": "2026-04-10",
+         "AlarmPayload": {
+-            "source": "darkweb.example",
+-            "records_count": 42,
+-            "breach_name": "sanitized-breach-2026"
++            "alarm_id": 50001,
++            "content": {
++                "source": "darkweb.example",
++                "records_count": 42,
++                "breach_name": "sanitized-breach-2026"
++            }
+         },
+         "IoCIp1": "198.51.100.1",
+         "IoCDomain1": "login1.example.com",
+         "IoCUrl1": "https://login1.example.com/signin",
+         "Content": {
+-            "source": "sample"
++            "source": "darkweb.example",
++            "records_count": 42,
++            "breach_name": "sanitized-breach-2026"
+         },
+         "AlarmDetails": {
+-            "alarm_id": 50001
++            "alarm_id": 50001,
++            "content": {
++                "source": "darkweb.example",
++                "records_count": 42,
++                "breach_name": "sanitized-breach-2026"
++            }
+         },
+         "ContentRemovedKeys": [],
+         "ContentTruncated": false
+@@ -39,18 +49,28 @@
+         "AlarmText": "Lookalike domain example-secure.com registered, potentially targeting corporate users.",
+         "AlarmDate": "2026-04-10",
+         "AlarmPayload": {
+-            "suspicious_domain": "example-secure.com",
+-            "registrar": "sanitized-registrar",
+-            "registration_date": "2026-04-09"
++            "alarm_id": 50002,
++            "content": {
++                "suspicious_domain": "example-secure.com",
++                "registrar": "sanitized-registrar",
++                "registration_date": "2026-04-09"
++            }
+         },
+         "IoCIp1": "198.51.100.2",
+         "IoCDomain1": "login2.example.com",
+         "IoCUrl1": "https://login2.example.com/signin",
+         "Content": {
+-            "source": "sample"
++            "suspicious_domain": "example-secure.com",
++            "registrar": "sanitized-registrar",
++            "registration_date": "2026-04-09"
+         },
+         "AlarmDetails": {
+-            "alarm_id": 50002
++            "alarm_id": 50002,
++            "content": {
++                "suspicious_domain": "example-secure.com",
++                "registrar": "sanitized-registrar",
++                "registration_date": "2026-04-09"
++            }
+         },
+         "ContentRemovedKeys": [],
+         "ContentTruncated": false
+@@ -67,20 +87,34 @@
+         "AlarmText": "Internal source code fragments containing API keys detected on a public paste site.",
+         "AlarmDate": "2026-04-10",
+         "AlarmPayload": {
+-            "paste_url": "https://sanitized-paste.example/abc123",
+-            "leaked_items": [
+-                "api_key",
+-                "database_string"
+-            ]
++            "alarm_id": 50003,
++            "content": {
++                "paste_url": "https://sanitized-paste.example/abc123",
++                "leaked_items": [
++                    "api_key",
++                    "database_string"
++                ]
++            }
+         },
+         "IoCIp1": "198.51.100.3",
+         "IoCDomain1": "login3.example.com",
+         "IoCUrl1": "https://login3.example.com/signin",
+         "Content": {
+-            "source": "sample"
++            "paste_url": "https://sanitized-paste.example/abc123",
++            "leaked_items": [
++                "api_key",
++                "database_string"
++            ]
+         },
+         "AlarmDetails": {
+-            "alarm_id": 50003
++            "alarm_id": 50003,
++            "content": {
++                "paste_url": "https://sanitized-paste.example/abc123",
++                "leaked_items": [
++                    "api_key",
++                    "database_string"
++                ]
++            }
+         },
+         "ContentRemovedKeys": [],
+         "ContentTruncated": false
+@@ -97,18 +131,28 @@
+         "AlarmText": "Fake social media profile impersonating the organization with 1,200 followers.",
+         "AlarmDate": "2026-04-10",
+         "AlarmPayload": {
+-            "platform": "social-sanitized",
+-            "profile_url": "https://sanitized.example/fake-profile",
+-            "follower_count": 1200
++            "alarm_id": 50004,
++            "content": {
++                "platform": "social-sanitized",
++                "profile_url": "https://sanitized.example/fake-profile",
++                "follower_count": 1200
++            }
+         },
+         "IoCIp1": "198.51.100.4",
+         "IoCDomain1": "login4.example.com",
+         "IoCUrl1": "https://login4.example.com/signin",
+         "Content": {
+-            "source": "sample"
++            "platform": "social-sanitized",
++            "profile_url": "https://sanitized.example/fake-profile",
++            "follower_count": 1200
+         },
+         "AlarmDetails": {
+-            "alarm_id": 50004
++            "alarm_id": 50004,
++            "content": {
++                "platform": "social-sanitized",
++                "profile_url": "https://sanitized.example/fake-profile",
++                "follower_count": 1200
++            }
+         },
+         "ContentRemovedKeys": [],
+         "ContentTruncated": false
+@@ -125,18 +169,28 @@
+         "AlarmText": "SSL certificate for example.com expires in 14 days.",
+         "AlarmDate": "2026-04-10",
+         "AlarmPayload": {
+-            "domain": "example.com",
+-            "expires_at": "2026-04-24",
+-            "issuer": "sanitized-ca"
++            "alarm_id": 50005,
++            "content": {
++                "domain": "example.com",
++                "expires_at": "2026-04-24",
++                "issuer": "sanitized-ca"
++            }
+         },
+         "IoCIp1": "198.51.100.5",
+         "IoCDomain1": "login5.example.com",
+         "IoCUrl1": "https://login5.example.com/signin",
+         "Content": {
+-            "source": "sample"
++            "domain": "example.com",
++            "expires_at": "2026-04-24",
++            "issuer": "sanitized-ca"
+         },
+         "AlarmDetails": {
+-            "alarm_id": 50005
++            "alarm_id": 50005,
++            "content": {
++                "domain": "example.com",
++                "expires_at": "2026-04-24",
++                "issuer": "sanitized-ca"
++            }
+         },
+         "ContentRemovedKeys": [],
+         "ContentTruncated": false
+@@ -153,18 +207,28 @@
+         "AlarmText": "Ransomware group mentioned the organization as an upcoming target on a dark web forum.",
+         "AlarmDate": "2026-04-10",
+         "AlarmPayload": {
+-            "forum": "sanitized-forum",
+-            "threat_actor": "sanitized-group",
+-            "post_date": "2026-04-10"
++            "alarm_id": 50006,
++            "content": {
++                "forum": "sanitized-forum",
++                "threat_actor": "sanitized-group",
++                "post_date": "2026-04-10"
++            }
+         },
+         "IoCIp1": "198.51.100.6",
+         "IoCDomain1": "login6.example.com",
+         "IoCUrl1": "https://login6.example.com/signin",
+         "Content": {
+-            "source": "sample"
++            "forum": "sanitized-forum",
++            "threat_actor": "sanitized-group",
++            "post_date": "2026-04-10"
+         },
+         "AlarmDetails": {
+-            "alarm_id": 50006
++            "alarm_id": 50006,
++            "content": {
++                "forum": "sanitized-forum",
++                "threat_actor": "sanitized-group",
++                "post_date": "2026-04-10"
++            }
+         },
+         "ContentRemovedKeys": [],
+         "ContentTruncated": false
+@@ -181,18 +245,28 @@
+         "AlarmText": "Internal database service exposed on port 5432 without authentication.",
+         "AlarmDate": "2026-04-10",
+         "AlarmPayload": {
+-            "ip": "203.0.113.10",
+-            "port": 5432,
+-            "service": "postgresql"
++            "alarm_id": 50007,
++            "content": {
++                "ip": "203.0.113.10",
++                "port": 5432,
++                "service": "postgresql"
++            }
+         },
+         "IoCIp1": "198.51.100.7",
+         "IoCDomain1": "login7.example.com",
+         "IoCUrl1": "https://login7.example.com/signin",
+         "Content": {
+-            "source": "sample"
++            "ip": "203.0.113.10",
++            "port": 5432,
++            "service": "postgresql"
+         },
+         "AlarmDetails": {
+-            "alarm_id": 50007
++            "alarm_id": 50007,
++            "content": {
++                "ip": "203.0.113.10",
++                "port": 5432,
++                "service": "postgresql"
++            }
+         },
+         "ContentRemovedKeys": [],
+         "ContentTruncated": false
+@@ -209,19 +283,27 @@
+         "AlarmText": "New lookalike domain examp1e.com registered with typosquatting pattern.",
+         "AlarmDate": "2026-04-10",
+         "AlarmPayload": {
+-            "suspicious_domain": "examp1e.com",
+-            "typosquatting_score": 0.92
++            "alarm_id": 50008,
++            "content": {
++                "suspicious_domain": "examp1e.com",
++                "typosquatting_score": 0.92
++            }
+         },
+         "IoCIp1": "198.51.100.8",
+         "IoCDomain1": "login8.example.com",
+         "IoCUrl1": "https://login8.example.com/signin",
+         "Content": {
+-            "source": "sample"
++            "suspicious_domain": "examp1e.com",
++            "typosquatting_score": 0.92
+         },
+         "AlarmDetails": {
+-            "alarm_id": 50008
++            "alarm_id": 50008,
++            "content": {
++                "suspicious_domain": "examp1e.com",
++                "typosquatting_score": 0.92
++            }
+         },
+         "ContentRemovedKeys": [],
+         "ContentTruncated": false
+     }
+-]
+\ No newline at end of file
++]
+diff --git a/Solutions/SOCRadar/Analytic Rules/SOCRadarAlarmVolumeSpike.yaml b/Solutions/SOCRadar/Analytic Rules/SOCRadarAlarmVolumeSpike.yaml
+index 57091800bf..95477d8565 100644
+--- a/Solutions/SOCRadar/Analytic Rules/SOCRadarAlarmVolumeSpike.yaml	
++++ b/Solutions/SOCRadar/Analytic Rules/SOCRadarAlarmVolumeSpike.yaml	
+@@ -1,7 +1,7 @@
+ id: 4a7b3c9e-2d15-4e8f-b6a3-9c2e7d5a1b4f
+ name: SOCRadar Alarm Volume Spike
+ description: |
+-  'Detects unusual spikes in SOCRadar alarm volume that may indicate an active campaign, coordinated attack, or data breach. Triggers when the count of one alarm type in the last hour exceeds the 7-day hourly average of that type by more than 3x and is above 5.'
++  'Detects a spike in one SOCRadar alarm type. It triggers when the last hour has more than 5 alarms of that type and more than 3 times the 7-day hourly average.'
+ severity: Medium
+ status: Available
+ requiredDataConnectors: []
+@@ -33,5 +33,5 @@ entityMappings:
+     fieldMappings:
+       - identifier: Name
+         columnName: AccountName
+-version: 1.0.1
++version: 1.0.2
+ kind: Scheduled
+diff --git a/Solutions/SOCRadar/Analytic Rules/SOCRadarCriticalAlarmDetection.yaml b/Solutions/SOCRadar/Analytic Rules/SOCRadarCriticalAlarmDetection.yaml
+index 5a6b2223b5..80110812ce 100644
+--- a/Solutions/SOCRadar/Analytic Rules/SOCRadarCriticalAlarmDetection.yaml	
++++ b/Solutions/SOCRadar/Analytic Rules/SOCRadarCriticalAlarmDetection.yaml	
+@@ -1,7 +1,7 @@
+ id: 8f3e2c5a-7b91-4d6a-9e8f-1c4a2b5d7e3f
+ name: SOCRadar High or Critical Severity Alarm
+ description: |
+-  'Detects SOCRadar alarms with High or Critical severity levels that require immediate attention. These alarms typically indicate active threats such as credential exposure, ransomware mentions, or targeted attacks against the organization.'
++  'Detects open SOCRadar alarms with High or Critical severity.'
+ severity: High
+ status: Available
+ requiredDataConnectors: []
+@@ -33,5 +33,5 @@ entityMappings:
+     fieldMappings:
+       - identifier: Url
+         columnName: AlarmUrl
+-version: 1.0.2
++version: 1.0.3
+ kind: Scheduled
+diff --git a/Solutions/SOCRadar/Data/Solution_SOCRadar.json b/Solutions/SOCRadar/Data/Solution_SOCRadar.json
+index 120bda75a1..50d7490e3b 100644
+--- a/Solutions/SOCRadar/Data/Solution_SOCRadar.json
++++ b/Solutions/SOCRadar/Data/Solution_SOCRadar.json
+@@ -2,7 +2,7 @@
+   "Name": "SOCRadar",
+   "Author": "SOCRadar - integration@socradar.io",
+   "Logo": "<img src=\"https://raw.githubusercontent.com/Azure/Azure-Sentinel/master/Logos/socradar.svg\" width=\"75px\" height=\"75px\">",
+-  "Description": "The [SOCRadar](https://socradar.io/) solution brings SOCRadar alarms into Microsoft Sentinel as incidents. The incidents also appear in Microsoft Defender. Closed incidents can update the alarm in SOCRadar.",
++  "Description": "The [SOCRadar](https://socradar.io/) solution brings SOCRadar alarms into Microsoft Sentinel as incidents. By default, the incidents also appear in Microsoft Defender when the workspace is connected to it. Closed incidents can update the alarm in SOCRadar.",
+   "WorkbookBladeDescription": "This solution installs a workbook to visualize SOCRadar alarm data imported into Microsoft Sentinel.",
+   "HuntingQueryBladeDescription": "This solution installs hunting queries to help investigate SOCRadar alarm data in Microsoft Sentinel.",
+   "AnalyticalRuleBladeDescription": "This solution installs analytic rule templates to detect critical SOCRadar alarms, alarm volume anomalies, and sync failures.",
+diff --git a/Solutions/SOCRadar/Hunting Queries/SOCRadar-Critical-Alarms.yaml b/Solutions/SOCRadar/Hunting Queries/SOCRadar-Critical-Alarms.yaml
+index 3fd4a75e30..c6c696a97c 100644
+--- a/Solutions/SOCRadar/Hunting Queries/SOCRadar-Critical-Alarms.yaml	
++++ b/Solutions/SOCRadar/Hunting Queries/SOCRadar-Critical-Alarms.yaml	
+@@ -1,10 +1,9 @@
+ id: ffa80945-44de-4900-bda5-9f1410c60166
+ name: SOCRadar Critical Alarms
+ description: |
+-  'Hunt for high and critical severity SOCRadar alarms that may require immediate attention.'
++  'Lists SOCRadar alarms with High or Critical severity.'
+ description-detailed: |
+-  'This query filters SOCRadar alarms to show only High and Critical severity items.
+-  Use this to prioritize investigation of the most impactful threats detected by SOCRadar XTI platform.'
++  'Lists SOCRadar alarms with High or Critical severity.'
+ requiredDataConnectors: []
+ tactics:
+   - Impact
+@@ -21,4 +20,4 @@ query: |
+   | where Severity in ("HIGH", "CRITICAL")
+   | project TimeGenerated, AlarmId, Title, AlarmMainType, AlarmSubType, Severity, Status
+   | order by TimeGenerated desc
+-version: 1.0.1
++version: 1.0.2
+\ No newline at end of file
+diff --git a/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Import/azuredeploy.json b/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Import/azuredeploy.json
+index ecba832813..37338a83bc 100644
+--- a/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Import/azuredeploy.json
++++ b/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Import/azuredeploy.json
+@@ -23,7 +23,24 @@
+                 ]
+             }
+         ],
+-        "lastUpdateTime": "2026-12-25T00:00:00.000Z"
++        "lastUpdateTime": "2026-12-25T00:00:00.000Z",
++        "prerequisites": [
++            "A Microsoft Sentinel workspace.",
++            "Permission to deploy resources and assign roles.",
++            "A SOCRadar API key and Company ID."
++        ],
++        "postDeployment": [
++            "Check that a playbook run succeeded.",
++            "Wait about 20 to 30 minutes for incidents."
++        ],
++        "entities": [
++            "Ip",
++            "DnsResolution",
++            "Url"
++        ],
++        "tags": [
++            "Threat Intelligence"
++        ]
+     },
+     "parameters": {
+         "PlaybookName": {
+@@ -4294,7 +4311,7 @@
+         },
+         "statusFilter": {
+             "type": "string",
+-            "value": "[concat(if(variables('importEveryStatus'), 'All statuses', concat('Statuses: ', if(variables('importSelectOpen'), 'Open ', ''), if(variables('importSelectOnHold'), 'On hold ', ''), if(variables('importSelectClosed'), 'Closed', ''))), ' | severities: ', if(variables('importEverySeverity'), 'all', 'selected'))]"
++            "value": "[concat(if(variables('importEveryStatus'), 'All statuses', concat('Statuses: ', if(variables('importSelectOpen'), 'Open ', ''), if(variables('importSelectOnHold'), 'On hold ', ''), if(variables('importSelectClosed'), 'Closed', ''))))]"
+         },
+         "auditLoggingEnabled": {
+             "type": "bool",
+diff --git a/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Import/readme.md b/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Import/readme.md
+index aaf35525ce..60ddf8bab5 100644
+--- a/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Import/readme.md
++++ b/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Import/readme.md
+@@ -7,8 +7,11 @@ Imports SOCRadar alarms into Microsoft Sentinel. By default, analytics rules cre
+ ## Prerequisites
+ 
+ - A Microsoft Sentinel workspace
+-- Permission to deploy resources and assign roles
+-- Your SOCRadar API key and Company ID
++- **Owner**, or **Contributor** plus **User Access Administrator**, on the resource group
++- SOCRadar **Company** API key (**API & Integrations** > **API Management**)
++- Company ID (after `/company/` in the **API References** URLs)
++
++Runs every 5 minutes by default.
+ 
+ ## Parameters
+ 
+@@ -16,11 +19,12 @@ Imports SOCRadar alarms into Microsoft Sentinel. By default, analytics rules cre
+ |-----------|---------|---------|
+ | `SOCRadarAPIKey`, `CompanyId` | required | Your SOCRadar account |
+ | `WorkspaceName`, `WorkspaceLocation` | required | Your workspace |
+-| `IncidentMode` | `AlertBacked` | `AlertBacked` or `Direct`. Use `Direct` if the workspace is in another resource group. |
++| `WorkspaceResourceGroup` | this resource group | Resource group of your workspace |
++| `IncidentMode` | `AlertBacked` | `AlertBacked` or `Direct`. If the workspace is in another resource group, use `Direct` and set `WorkspaceResourceGroup`. |
+ | `ImportAllStatuses` | `true` | Set `false` to use `ImportOpen`, `ImportOnHold` and `ImportClosed` |
+ | `PollingIntervalMinutes` | `5` | How often the playbook runs |
+-| `ImportDailyHour` | `Keep` | Set an hour to import once a day. `ImportTimeZone` sets the time zone. |
+-| `InitialLookbackMinutes` | `600` | How far back the first run reads |
++| `ImportDailyHour` | `Keep` | An hour (`0` to `23`) imports only in that hour, every 5 minutes. `Keep` keeps an existing daily schedule, else polls. `Off` polls. `ImportTimeZone` sets the zone. |
++| `InitialLookbackMinutes` | `600` | How far back the first run reads. 600 is 10 hours. The maximum is 10080 (7 days). |
+ | `EnableIoCEnrichment` | `true` | Adds IP, domain and URL entities to incidents |
+ | `SentinelRoleLevel` | `Responder` | Used when `EnableIoCEnrichment` is `false` |
+ | `EnableCredentialRule` | `true` | Creates incidents for credential and botnet alarms |
+@@ -30,15 +34,19 @@ Imports SOCRadar alarms into Microsoft Sentinel. By default, analytics rules cre
+ ## Post-deployment steps
+ 
+ 1. Wait for the next run, or run the playbook once.
+-2. Check that the run succeeded. The first run can fail while role assignments are spreading.
+-3. Wait about 20 to 30 minutes for incidents.
++2. Check that the run succeeded. The first run can fail while role assignments are spreading. If it does, wait for the next run.
++3. In **Logs**, run `SOCRadar_Alarms_CL | take 10`: one row per imported alarm. No rows means no alarms in the lookback period. Incidents for open alarms follow in 20 to 30 minutes.
+ 
+ The playbook identity gets **Microsoft Sentinel Contributor** while `EnableIoCEnrichment` is `true`. It needs this role to write bookmarks. The **Responder** role cannot write them.
+ 
+-The playbook rescans the last 5 days once a day, after 09:00 UTC. This picks up alarms that were missed. After a switch from `Direct`, some alarms may get a second incident once.
++The playbook rescans the last 5 days once a day, after 09:00 UTC. This picks up alarms that were missed. After a switch from `Direct`, some alarms may get a second incident once. Add the tag `Synced` to the old incident, then close it. Without the tag, Sync also closes the alarm in SOCRadar.
+ 
+ To change the playbook, deploy over it. Do not delete it and create it again with the same name: the role assignment fails.
+ 
++## Troubleshooting
++
++If a run failed, open it and then **Pagination_Loop**. `Unauthorized` on **Get_SOCRadar_Page** means the API key does not belong to this Company ID.
++
+ ## Screenshots
+ 
+ An incident:
+diff --git a/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Sync/azuredeploy.json b/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Sync/azuredeploy.json
+index d403b4c1e5..0c4e4bceed 100644
+--- a/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Sync/azuredeploy.json
++++ b/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Sync/azuredeploy.json
+@@ -21,7 +21,20 @@
+                 ]
+             }
+         ],
+-        "lastUpdateTime": "2026-12-25T00:00:00.000Z"
++        "lastUpdateTime": "2026-12-25T00:00:00.000Z",
++        "prerequisites": [
++            "A Microsoft Sentinel workspace.",
++            "Permission to deploy resources and assign roles.",
++            "A SOCRadar API key and Company ID."
++        ],
++        "postDeployment": [
++            "Close a SOCRadar incident with a classification. This changes the real alarm in SOCRadar.",
++            "After the next run, check the alarm status in SOCRadar."
++        ],
++        "entities": [],
++        "tags": [
++            "Threat Intelligence"
++        ]
+     },
+     "parameters": {
+         "PlaybookName": {
+diff --git a/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Sync/readme.md b/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Sync/readme.md
+index 39544cc726..641f6c872b 100644
+--- a/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Sync/readme.md
++++ b/Solutions/SOCRadar/Playbooks/SOCRadar-Alarm-Sync/readme.md
+@@ -7,8 +7,11 @@ Sends closed Microsoft Sentinel incidents back to SOCRadar. It sets the alarm st
+ ## Prerequisites
+ 
+ - A Microsoft Sentinel workspace with SOCRadar incidents
+-- Permission to deploy resources and assign roles
+-- Your SOCRadar API key and Company ID
++- **Owner**, or **Contributor** plus **User Access Administrator**, on the resource group
++- SOCRadar **Company** API key (**API & Integrations** > **API Management**)
++- Company ID (after `/company/` in the **API References** URLs)
++
++Runs every 5 minutes by default.
+ 
+ ## Parameters
+ 
+@@ -16,13 +19,14 @@ Sends closed Microsoft Sentinel incidents back to SOCRadar. It sets the alarm st
+ |-----------|---------|---------|
+ | `SOCRadarAPIKey`, `CompanyId` | required | Your SOCRadar account |
+ | `WorkspaceName` | required | Your workspace |
++| `WorkspaceResourceGroup` | this resource group | Resource group of your workspace |
+ | `PollingIntervalMinutes` | `5` | How often the playbook runs |
+-| `SyncSeverity` | `true` | Sends a higher incident severity to SOCRadar. It never lowers severity. |
++| `SyncSeverity` | `true` | When an incident is closed, sends its severity to SOCRadar if it is higher. It never lowers severity. |
+ | `SentinelRoleLevel` | `Responder` | Role of the playbook identity |
+ 
+ ## Post-deployment steps
+ 
+-1. Close a SOCRadar incident with a classification.
++1. Close a SOCRadar incident with a classification. This changes the real alarm in SOCRadar, so pick one that is ready to close.
+ 2. Wait for the next run.
+ 3. Check the alarm status in SOCRadar. The incident gets a `Synced` tag.
+ 
+diff --git a/Solutions/SOCRadar/Playbooks/SOCRadar-IOC-Enrichment/azuredeploy.json b/Solutions/SOCRadar/Playbooks/SOCRadar-IOC-Enrichment/azuredeploy.json
+index 5123cc609d..a051854b17 100644
+--- a/Solutions/SOCRadar/Playbooks/SOCRadar-IOC-Enrichment/azuredeploy.json
++++ b/Solutions/SOCRadar/Playbooks/SOCRadar-IOC-Enrichment/azuredeploy.json
+@@ -2,6 +2,25 @@
+     "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+     "contentVersion": "1.0.0.0",
+     "metadata": {
++        "prerequisites": [
++            "A Microsoft Sentinel workspace.",
++            "Permission to deploy resources and assign roles.",
++            "A SOCRadar API key that is entitled to IOC Enrichment."
++        ],
++        "postDeployment": [
++            "Give Microsoft Sentinel permission to run the playbook.",
++            "Create an automation rule with the trigger When incident is created that runs this playbook.",
++            "Check the comments on the next new incident."
++        ],
++        "entities": [
++            "Ip",
++            "DnsResolution",
++            "Url",
++            "FileHash"
++        ],
++        "tags": [
++            "Threat Intelligence"
++        ],
+         "title": "SOCRadar-IOC-Enrichment",
+         "description": "Looks up incident entities in SOCRadar IOC Enrichment. Adds the result as an incident comment.",
+         "version": "1.0.0",
+@@ -159,6 +178,9 @@
+                         },
+                         "MaxIndicators": {
+                             "type": "Int"
++                        },
++                        "ManagementEndpoint": {
++                            "type": "String"
+                         }
+                     },
+                     "triggers": {
+@@ -392,18 +414,14 @@
+                                             },
+                                             "runAfter": {}
+                                         },
+-                                        "Get_Incident": {
+-                                            "type": "ApiConnection",
++                                        "Get_Incident_Entities": {
++                                            "type": "Http",
+                                             "inputs": {
+-                                                "host": {
+-                                                    "connection": {
+-                                                        "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+-                                                    }
+-                                                },
+-                                                "method": "post",
+-                                                "path": "/Incidents",
+-                                                "body": {
+-                                                    "incidentArmId": "@triggerBody()?['object']?['id']"
++                                                "method": "POST",
++                                                "uri": "@{concat(parameters('ManagementEndpoint'), substring(triggerBody()?['object']?['id'], 1), '/entities?api-version=2024-03-01')}",
++                                                "authentication": {
++                                                    "type": "ManagedServiceIdentity",
++                                                    "audience": "@{parameters('ManagementEndpoint')}"
+                                                 }
+                                             },
+                                             "runAfter": {
+@@ -415,16 +433,10 @@
+                                         "Filter_Reread": {
+                                             "type": "Query",
+                                             "inputs": {
+-                                                "from": "@coalesce(body('Get_Incident')?['properties']?['relatedEntities'], json('[]'))",
++                                                "from": "@coalesce(body('Get_Incident_Entities')?['entities'], json('[]'))",
+                                                 "where": "@and(not(empty(concat(coalesce(item()?['properties']?['address'], ''), coalesce(item()?['properties']?['domainName'], ''), coalesce(item()?['properties']?['url'], ''), coalesce(item()?['properties']?['hashValue'], '')))), not(startsWith(toLower(coalesce(item()?['properties']?['url'], '')), 'https://platform.socradar.com/')), not(startsWith(toLower(coalesce(item()?['properties']?['url'], '')), 'http://platform.socradar.com/')))"
+                                             },
+-                                            "runAfter": {
+-                                                "Get_Incident": [
+-                                                    "Succeeded",
+-                                                    "Failed",
+-                                                    "TimedOut"
+-                                                ]
+-                                            }
++                                            "runAfter": {"Set_Lookup_Failed": ["Succeeded"]}
+                                         },
+                                         "Set_Reread_Indicators": {
+                                             "type": "SetVariable",
+@@ -442,13 +454,9 @@
+                                             "type": "SetVariable",
+                                             "inputs": {
+                                                 "name": "LookupFailed",
+-                                                "value": "@not(equals(actions('Get_Incident')?['status'], 'Succeeded'))"
++                                                "value": "@not(equals(actions('Get_Incident_Entities')?['status'], 'Succeeded'))"
+                                             },
+-                                            "runAfter": {
+-                                                "Set_Reread_Indicators": [
+-                                                    "Succeeded"
+-                                                ]
+-                                            }
++                                            "runAfter": {"Get_Incident_Entities": ["Succeeded", "Failed", "TimedOut"]}
+                                         }
+                                     },
+                                     "runAfter": {}
+@@ -700,7 +708,7 @@
+                                                                 "and": [
+                                                                     {
+                                                                         "greaterOrEquals": [
+-                                                                            "@coalesce(first(body('Enrich_IOC')?['details']?['score']), 0)",
++                                                                            "@coalesce(first(coalesce(body('Enrich_IOC')?['details']?['score'], json('[]'))), 0)",
+                                                                             "@parameters('RiskScoreThreshold')"
+                                                                         ]
+                                                                     },
+@@ -715,7 +723,7 @@
+                                                                                 },
+                                                                                 {
+                                                                                     "equals": [
+-                                                                                        "@coalesce(first(body('Enrich_IOC')?['details']?['score']), 0)",
++                                                                                        "@coalesce(first(coalesce(body('Enrich_IOC')?['details']?['score'], json('[]'))), 0)",
+                                                                                         0
+                                                                                     ]
+                                                                                 }
+@@ -737,7 +745,7 @@
+                                                                         "path": "/Incidents/Comment",
+                                                                         "body": {
+                                                                             "incidentArmId": "@triggerBody()?['object']?['id']",
+-                                                                            "message": "<h3>SOCRadar IOC Enrichment</h3><b>Indicator:</b> @{replace(replace(replace(coalesce(body('Enrich_IOC')?['details']?['name'], outputs('Get_Indicator_Value')), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')} (@{coalesce(body('Enrich_IOC')?['details']?['object_type'], 'unknown')})<br><b>Risk Score:</b> @{coalesce(first(body('Enrich_IOC')?['details']?['score']), 0)} / 100<br><b>Signal Strength:</b> @{if(empty(string(body('Enrich_IOC')?['details']?['ioc_signal_strength'])), 'N/A', string(body('Enrich_IOC')?['details']?['ioc_signal_strength']))}<br><b>Whitelisted:</b> @{coalesce(body('Enrich_IOC')?['details']?['is_whitelisted'], false)}<br><b>Categories:</b> malware=@{coalesce(body('Enrich_IOC')?['categorization']?['malware'], false)}, threat_actor=@{coalesce(body('Enrich_IOC')?['categorization']?['threat_actor'], false)}, tor=@{coalesce(body('Enrich_IOC')?['categorization']?['tor'], false)}, vpn=@{coalesce(body('Enrich_IOC')?['categorization']?['vpn'], false)}, proxy=@{coalesce(body('Enrich_IOC')?['categorization']?['proxy'], false)}, scanner=@{coalesce(body('Enrich_IOC')?['categorization']?['scanner'], false)}<br><b>Threat Actors:</b> @{if(empty(body('Select_ThreatActor_Names')), 'None', join(body('Select_ThreatActor_Names'), ', '))}<br><b>Malware:</b> @{if(empty(body('Select_Malware_Names')), 'None', join(body('Select_Malware_Names'), ', '))}<br><b>Campaign:</b> @{if(empty(string(body('Enrich_IOC')?['top_classifications']?['campaign'])), 'N/A', string(body('Enrich_IOC')?['top_classifications']?['campaign']))}<br><b>Geo / ASN:</b> @{coalesce(body('Enrich_IOC')?['details']?['extra_info']?['city_name'], 'N/A')}, @{coalesce(body('Enrich_IOC')?['details']?['extra_info']?['region_name'], 'N/A')} (@{coalesce(body('Enrich_IOC')?['details']?['extra_info']?['asn_name'], 'N/A')})<br><b>Feed Sources:</b> @{length(coalesce(body('Enrich_IOC')?['details']?['feed_source_list'], json('[]')))}<br><b>VirusTotal:</b> @{coalesce(body('Enrich_IOC')?['details']?['vt_link'], 'N/A')}<br><i>Powered by SOCRadar IOC Enrichment</i>"
++                                                                            "message": "<h3>SOCRadar IOC Enrichment</h3><b>Indicator:</b> @{replace(replace(replace(coalesce(body('Enrich_IOC')?['details']?['name'], outputs('Get_Indicator_Value')), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')} (@{coalesce(body('Enrich_IOC')?['details']?['object_type'], 'unknown')})<br><b>Risk Score:</b> @{coalesce(first(coalesce(body('Enrich_IOC')?['details']?['score'], json('[]'))), 0)} / 100<br><b>Signal Strength:</b> @{if(empty(string(body('Enrich_IOC')?['details']?['ioc_signal_strength'])), 'N/A', string(body('Enrich_IOC')?['details']?['ioc_signal_strength']))}<br><b>Whitelisted:</b> @{coalesce(body('Enrich_IOC')?['details']?['is_whitelisted'], false)}<br><b>Categories:</b> malware=@{coalesce(body('Enrich_IOC')?['categorization']?['malware'], false)}, threat_actor=@{coalesce(body('Enrich_IOC')?['categorization']?['threat_actor'], false)}, tor=@{coalesce(body('Enrich_IOC')?['categorization']?['tor'], false)}, vpn=@{coalesce(body('Enrich_IOC')?['categorization']?['vpn'], false)}, proxy=@{coalesce(body('Enrich_IOC')?['categorization']?['proxy'], false)}, scanner=@{coalesce(body('Enrich_IOC')?['categorization']?['scanner'], false)}<br><b>Threat Actors:</b> @{if(empty(body('Select_ThreatActor_Names')), 'None', join(body('Select_ThreatActor_Names'), ', '))}<br><b>Malware:</b> @{if(empty(body('Select_Malware_Names')), 'None', join(body('Select_Malware_Names'), ', '))}<br><b>Campaign:</b> @{if(empty(string(body('Enrich_IOC')?['top_classifications']?['campaign'])), 'N/A', string(body('Enrich_IOC')?['top_classifications']?['campaign']))}<br><b>Geo / ASN:</b> @{coalesce(body('Enrich_IOC')?['details']?['extra_info']?['city_name'], 'N/A')}, @{coalesce(body('Enrich_IOC')?['details']?['extra_info']?['region_name'], 'N/A')} (@{coalesce(body('Enrich_IOC')?['details']?['extra_info']?['asn_name'], 'N/A')})<br><b>Feed Sources:</b> @{length(coalesce(body('Enrich_IOC')?['details']?['feed_source_list'], json('[]')))}<br><b>VirusTotal:</b> @{coalesce(body('Enrich_IOC')?['details']?['vt_link'], 'N/A')}<br><i>Powered by SOCRadar IOC Enrichment</i>"
+                                                                         }
+                                                                     },
+                                                                     "runAfter": {}
+@@ -763,7 +771,7 @@
+                                                                     "Succeeded"
+                                                                 ]
+                                                             }
+-                                                        }
++                                                        }, "Collect_Comment_Failure": {"type": "AppendToArrayVariable", "inputs": {"name": "FailedIndicators", "value": "@concat(outputs('Get_Indicator_Value'), ' (answered, but the comment could not be written)')"}, "runAfter": {"If_Has_Signal": ["Failed", "TimedOut"]}}
+                                                     }
+                                                 },
+                                                 "Pending_202": {
+@@ -854,7 +862,7 @@
+                                         "path": "/Incidents/Comment",
+                                         "body": {
+                                             "incidentArmId": "@triggerBody()?['object']?['id']",
+-                                            "message": "<h3>SOCRadar IOC Enrichment - summary</h3><b>Indicators submitted:</b> @{length(outputs('Build_Entity_List'))}<br><b>Awaiting first lookup:</b> @{length(variables('PendingIndicators'))}@{if(greater(length(variables('PendingIndicators')), 0), concat(' - ', join(variables('PendingIndicators'), ', ')), '')}<br><b>Below the risk threshold or whitelisted:</b> @{length(variables('NoSignalIndicators'))}@{if(greater(length(variables('NoSignalIndicators')), 0), concat(' - ', join(variables('NoSignalIndicators'), ', ')), '')}<br><b>Not enriched:</b> @{length(variables('FailedIndicators'))}@{if(greater(length(variables('FailedIndicators')), 0), concat(' - ', join(variables('FailedIndicators'), ', ')), '')}@{if(greater(length(variables('PendingIndicators')), 0), '<br>SOCRadar is still preparing the awaiting indicators. They were asked twice and no credit was used. Run this playbook on the incident again later.', '')}<br><i>Powered by SOCRadar IOC Enrichment</i>"
++                                            "message": "<h3>SOCRadar IOC Enrichment - summary</h3><b>Indicators submitted:</b> @{length(outputs('Build_Entity_List'))}<br><b>Awaiting first lookup:</b> @{length(variables('PendingIndicators'))}@{if(greater(length(variables('PendingIndicators')), 0), concat(' - ', replace(replace(replace(join(variables('PendingIndicators'), ', '), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')), '')}<br><b>Below the risk threshold or whitelisted:</b> @{length(variables('NoSignalIndicators'))}@{if(greater(length(variables('NoSignalIndicators')), 0), concat(' - ', replace(replace(replace(join(variables('NoSignalIndicators'), ', '), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')), '')}<br><b>Not enriched:</b> @{length(variables('FailedIndicators'))}@{if(greater(length(variables('FailedIndicators')), 0), concat(' - ', replace(replace(replace(join(variables('FailedIndicators'), ', '), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')), '')}@{if(greater(length(variables('PendingIndicators')), 0), '<br>SOCRadar is still preparing the awaiting indicators. The playbook looked them up twice. No credit was used. Run this playbook on the incident again later. A re-run looks up every indicator again and uses a credit for each answered one.', '')}<br><i>Powered by SOCRadar IOC Enrichment</i>"
+                                         }
+                                     },
+                                     "runAfter": {}
+@@ -872,7 +880,9 @@
+                             "type": "Query",
+                             "runAfter": {
+                                 "Get_SOCRadar_Alarm_Entities": [
+-                                    "Succeeded"
++                                    "Succeeded",
++                                    "Failed",
++                                    "TimedOut"
+                                 ]
+                             },
+                             "inputs": {
+@@ -911,6 +921,9 @@
+                     },
+                     "MaxIndicators": {
+                         "value": "[parameters('MaxIndicators')]"
++                    },
++                    "ManagementEndpoint": {
++                        "value": "[environment().resourceManager]"
+                     }
+                 }
+             },
+diff --git a/Solutions/SOCRadar/Playbooks/SOCRadar-IOC-Enrichment/readme.md b/Solutions/SOCRadar/Playbooks/SOCRadar-IOC-Enrichment/readme.md
+index 9d63e8d218..391b3ffff4 100644
+--- a/Solutions/SOCRadar/Playbooks/SOCRadar-IOC-Enrichment/readme.md
++++ b/Solutions/SOCRadar/Playbooks/SOCRadar-IOC-Enrichment/readme.md
+@@ -2,15 +2,15 @@
+ 
+ Looks up the IP, domain, URL and file hash entities of an incident in SOCRadar. It adds the result as an incident comment.
+ 
++Every run adds a comment. If the incident has no entities yet, the playbook waits up to 6 minutes. If SOCRadar is still preparing an indicator, the playbook looks it up again after 3 minutes at no extra credit. An automation rule starts it.
++
+ [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FAzure-Sentinel%2Fmaster%2FSolutions%2FSOCRadar%2FPlaybooks%2FSOCRadar-IOC-Enrichment%2Fazuredeploy.json)
+ 
+ ## Prerequisites
+ 
+ - A Microsoft Sentinel workspace
+ - A SOCRadar API key that is entitled to IOC Enrichment
+-- Recommended: your Company ID. It reads the related entities of a SOCRadar alarm.
+-
+-Every run adds a comment. If the incident has no entities yet, the playbook waits up to 6 minutes. SOCRadar may still be preparing an indicator. The playbook asks once more after 3 minutes. That wait costs no credit.
++- Recommended: your Company ID. The playbook uses it to read the related entities of a SOCRadar alarm.
+ 
+ ## Parameters
+ 
+@@ -18,17 +18,18 @@ Every run adds a comment. If the incident has no entities yet, the playbook wait
+ |-----------|---------|---------|
+ | `SOCRadarAPIKey`, `WorkspaceName` | required | Your account and workspace |
+ | `SOCRadarIoCAPIKey` | empty | A separate key for IOC Enrichment |
+-| `CompanyId` | empty | Reads related entities of a SOCRadar alarm |
+-| `RiskScoreThreshold` | `0` | Lowest risk score that gets a comment |
+-| `MaxIndicators` | `20` | Lookups per incident. Each lookup uses one API credit. |
++| `CompanyId` | empty | Recommended. Used to read the related entities of a SOCRadar alarm. |
++| `WorkspaceResourceGroup` | this resource group | Resource group of your workspace |
++| `RiskScoreThreshold` | `0` | Lowest risk score that gets its own comment. Lower scores are only listed in the summary comment. |
++| `MaxIndicators` | `20` | Lookups per incident. Each answered lookup uses one API credit. |
+ | `SentinelServicePrincipalObjectId` | empty | Object ID of the **Azure Security Insights** service principal |
+ 
+ ## Post-deployment steps
+ 
+-1. Create an automation rule with the trigger **When incident is created**.
+-2. Choose the action **Run playbook** and select this playbook.
+-
+-Microsoft Sentinel needs **Microsoft Sentinel Automation Contributor** on the playbook's resource group. You can set `SentinelServicePrincipalObjectId` during deployment. You can also use **Settings** > **Settings** > **Playbook permissions** in Microsoft Sentinel.
++1. Give Microsoft Sentinel permission to run the playbook. Open **Settings** > **Settings** > **Playbook permissions** > **Configure permissions**, select the playbook's resource group and select **Apply**. Skip this step if you set `SentinelServicePrincipalObjectId`.
++2. Create an automation rule with the trigger **When incident is created**.
++3. Choose the action **Run playbook** and select this playbook.
++4. Check the comments on the next new incident.
+ 
+ This command shows the object ID of **Azure Security Insights**:
+ 
+diff --git a/Solutions/SOCRadar/ReleaseNotes.md b/Solutions/SOCRadar/ReleaseNotes.md
+index e4e0eef5b3..2d8cf9a5aa 100644
+--- a/Solutions/SOCRadar/ReleaseNotes.md
++++ b/Solutions/SOCRadar/ReleaseNotes.md
+@@ -1,6 +1,6 @@
+ | **Version** | **Date Modified (DD-MM-YYYY)** | **Change History** |
+ |-------------|--------------------------------|--------------------|
+-| 3.0.3       | 25-12-2026                     | Analytics rules now create incidents by default (`AlertBacked`), so they also appear in Microsoft Defender. All alarm statuses are imported by default. Alarm text is stored in full. Added the SOCRadar-IOC-Enrichment playbook. Import and Sync playbooks updated to 1.1.0. Audit logging and the alarm table are on, with 365 days retention. The Import playbook gets Microsoft Sentinel Contributor while IoC enrichment is on. Analytics rules, hunting queries and workbook updated. |
++| 3.0.3       | 25-12-2026                     | Analytics rules now create the incidents by default (`AlertBacked`). These incidents can also appear in Microsoft Defender. All alarm statuses are imported by default. Alarm text is stored in full. Added the SOCRadar-IOC-Enrichment playbook. Import and Sync playbooks updated to 1.1.0. Audit logging and the alarm table are now on by default. Default retention is 365 days (it was 90). The Import playbook gets Microsoft Sentinel Contributor while `EnableIoCEnrichment` is `true`. Analytics rules, hunting queries and workbook updated. To upgrade, create the Import and Sync playbooks again from the new templates. Some recent alarms may open a second incident once. See the readme. |
+ | 3.0.2       | 18-12-2026                     | Fixed Content Hub install of SOCRadar-Alarm-Import and SOCRadar-Alarm-Sync playbooks (removed `utcNow()`-based `triggerStartTime` parameters that caused InvalidTemplate); playbooks updated to 1.0.1 (template version tags, release notes, metadata, custom table descriptions); regenerated package with the V3 tool (incident API URLs resolve correctly, solution dependencies listed). |
+ | 3.0.1       | 17-06-2026                     | Version bump to align the published package with the catalog; no template or playbook logic changes. |
+ | 3.0.0       | 26-02-2026                     | Initial release.   |
+diff --git a/Solutions/SOCRadar/readme.md b/Solutions/SOCRadar/readme.md
+index 0c880c1714..f3c5bbeccd 100644
+--- a/Solutions/SOCRadar/readme.md
++++ b/Solutions/SOCRadar/readme.md
+@@ -22,17 +22,18 @@ The Import playbook writes each alarm to a table. Scheduled analytics rules then
+ ## Before you start
+ 
+ - A Microsoft Sentinel workspace
+-- Permission to deploy resources and assign roles
+-- Your SOCRadar API key and Company ID
++- **Owner**, or **Contributor** plus **User Access Administrator**, on the resource group
++- SOCRadar **Company** API key (**API & Integrations** > **API Management**)
++- Company ID (after `/company/` in the **API References** URLs)
+ 
+ ## Installation
+ 
+-1. In Microsoft Sentinel, open **Content Hub**.
++1. In Microsoft Sentinel, open **Content hub**.
+ 2. Search for **SOCRadar** and select **Install**.
+-3. Open **Configuration** > **Automation** > **Playbook templates**.
+-4. Create the **SOCRadar-Alarm-Import** playbook. It also creates its tables, data collection resources and rules.
++3. Open **Configuration** > **Automation** and select the **Playbook templates** tab. In the Defender portal, **Configuration** is under **Microsoft Sentinel**.
++4. Create the **SOCRadar-Alarm-Import** playbook in the resource group of your workspace. Enter your API key, Company ID, workspace name and workspace location. It also creates a storage account, tables, data collection resources and rules.
+ 5. Optional: create **SOCRadar-Alarm-Sync** to send closed incidents back to SOCRadar.
+-6. Optional: create **SOCRadar-IOC-Enrichment**. Then add an automation rule that runs it on new incidents.
++6. Optional: create **SOCRadar-IOC-Enrichment**. Then follow the post-deployment steps in its readme.
+ 
+ ## What to expect after installation
+ 
+@@ -44,13 +45,13 @@ The Import playbook writes each alarm to a table. Scheduled analytics rules then
+ 
+ ## Upgrade from 3.0.2
+ 
+-1. Update the solution in **Content Hub**.
++1. Update the solution in **Content hub**.
+ 2. Create the Import and Sync playbooks again from the new templates. Use the same names and workspace.
+-3. Alarms from recent days may open a second incident once. Close the old ones.
++3. Alarms from recent days may open a second incident once. Add the tag `Synced` to the old incident, then close it. Without the tag, Sync also closes the alarm in SOCRadar.
+ 
+ To change a playbook, deploy over it. Do not delete it and create it again with the same name: the role assignment fails.
+ 
+-To keep the previous incident behaviour, set `IncidentMode` to `Direct`.
++To keep the previous incident behaviour, set `IncidentMode` to `Direct` and `ImportAllStatuses` to `false`.
+ 
+ ## Playbooks
+ 
+@@ -60,7 +61,7 @@ To keep the previous incident behaviour, set `IncidentMode` to `Direct`.
+ | [SOCRadar-Alarm-Sync](Playbooks/SOCRadar-Alarm-Sync/readme.md) | Sends closed incidents back to SOCRadar |
+ | [SOCRadar-IOC-Enrichment](Playbooks/SOCRadar-IOC-Enrichment/readme.md) | Adds SOCRadar indicator details to incidents |
+ 
+-The solution also includes a workbook, 5 hunting queries and 3 analytics rule templates. In `AlertBacked` mode, leave **SOCRadar High or Critical Severity Alarm** disabled. Those alarms already have incidents.
++The solution also includes a workbook, 5 hunting queries and 3 analytics rule templates. The templates are separate from the 5 rules that Import creates. In `AlertBacked` mode, do not create a rule from **SOCRadar High or Critical Severity Alarm**. Those alarms already have incidents.
+ 
+ ## Support
+ 
