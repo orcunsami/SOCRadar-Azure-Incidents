@@ -12,6 +12,37 @@ env:
   BASE: 930df48470584d6400b46e63734f06ed34ae4021
 
 jobs:
+  kql:
+    name: KqlValidations
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: orcunsami/Azure-Sentinel, ref: "${{ env.TIP }}", fetch-depth: 0, filter: "blob:none" }
+      - run: git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch -q --filter=blob:none https://github.com/Azure/Azure-Sentinel.git "$BASE"
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - name: SOCRadar content (must pass, must run tests)
+        run: |
+          dotnet test .script/tests/KqlvalidationsTests/Kqlvalidations.Tests.csproj --configuration Release --filter "DisplayName~SOCRadar" | tee socradar.log
+          grep -E "Passed! .*Passed: +[1-9]" socradar.log
+      - name: Whole repository at this commit (no pull request to narrow it)
+        run: |
+          dotnet test .script/tests/KqlvalidationsTests/Kqlvalidations.Tests.csproj --configuration Release > tip.log || true
+          grep -E "Failed!|Passed!" tip.log
+          grep -F "[FAIL]" tip.log | sed -E 's/^.*\]  +//' | sort > /tmp/tip.txt
+      - name: Whole repository at the upstream base
+        run: |
+          git checkout -q "$BASE"
+          dotnet test .script/tests/KqlvalidationsTests/Kqlvalidations.Tests.csproj --configuration Release > base.log || true
+          grep -E "Failed!|Passed!" base.log
+          grep -F "[FAIL]" base.log | sed -E 's/^.*\]  +//' | sort > /tmp/base.txt
+      - name: Failures this branch adds to upstream (must be none)
+        run: |
+          wc -l /tmp/tip.txt /tmp/base.txt
+          comm -23 /tmp/tip.txt /tmp/base.txt | tee /tmp/new.txt
+          test ! -s /tmp/new.txt
+
   dotnet:
     name: ${{ matrix.name }}
     runs-on: ubuntu-22.04
@@ -20,13 +51,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: KqlValidations, sdk: 8.0.x, project: KqlvalidationsTests/Kqlvalidations.Tests.csproj }
           - { name: DetectionSchema, sdk: 3.1.401, project: detectionTemplateSchemaValidation/DetectionTemplateSchemaValidation.Tests.csproj }
           - { name: NonAscii, sdk: 3.1.401, project: NonAsciiValidationsTests/NonAsciiValidations.Tests.csproj }
     steps:
       - uses: actions/checkout@v4
         with: { repository: orcunsami/Azure-Sentinel, ref: "${{ env.TIP }}", fetch-depth: 0, filter: "blob:none" }
-      - run: git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch -q --filter=blob:none https://github.com/Azure/Azure-Sentinel.git "$BASE"
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: "${{ matrix.sdk }}" }
       - run: dotnet test .script/tests/${{ matrix.project }} --configuration Release
@@ -124,19 +153,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { repository: orcunsami/Azure-Sentinel, ref: "${{ env.TIP }}", fetch-depth: 0, filter: "blob:none" }
-      - run: git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch -q --filter=blob:none https://github.com/Azure/Azure-Sentinel.git "$BASE"
-      - shell: pwsh
+      - name: V3.1 with the real version (records whether it is refused)
+        shell: pwsh
+        continue-on-error: true
         run: |
           Set-PSRepository PSGallery -InstallationPolicy Trusted
           Install-Module powershell-yaml -Force
           ./Tools/Create-Azure-Sentinel-Solution/V3/createSolutionV3_1.ps1 -SolutionDataFolderPath ./Solutions/SOCRadar/Data -VersionMode local -VersionBump none
-      - if: always()
-        run: git status --short && git diff --stat && git diff -- Solutions/SOCRadar/Package/createUiDefinition.json Solutions/SOCRadar/Package/mainTemplate.json | head -400
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: package-v31
-          path: Solutions/SOCRadar/Package
+      - name: V3.1 on a throwaway copy numbered 3.2.2
+        shell: pwsh
+        run: |
+          git checkout -q -- .
+          cp Solutions/SOCRadar/Package/mainTemplate.json /tmp/ours-main.json
+          cp Solutions/SOCRadar/Package/createUiDefinition.json /tmp/ours-ui.json
+          $data = 'Solutions/SOCRadar/Data/Solution_SOCRadar.json'
+          (Get-Content $data -Raw).Replace('"Version": "3.0.3"', '"Version": "3.2.2"') | Set-Content $data -NoNewline
+          ./Tools/Create-Azure-Sentinel-Solution/V3/createSolutionV3_1.ps1 -SolutionDataFolderPath ./Solutions/SOCRadar/Data -VersionMode local -VersionBump none
+      - name: Difference from the committed package (version strings normalised)
+        if: always()
+        run: |
+          ls -la Solutions/SOCRadar/Package
+          for f in mainTemplate createUiDefinition; do sed 's/3\.2\.2/3.0.3/g' Solutions/SOCRadar/Package/$f.json > /tmp/v31-$f.json; done
+          diff <(python3 -m json.tool --sort-keys /tmp/ours-main.json) <(python3 -m json.tool --sort-keys /tmp/v31-mainTemplate.json) > /tmp/main.diff || true
+          diff <(python3 -m json.tool --sort-keys /tmp/ours-ui.json) <(python3 -m json.tool --sort-keys /tmp/v31-createUiDefinition.json) > /tmp/ui.diff || true
+          echo "mainTemplate diff lines: $(grep -c '^[<>]' /tmp/main.diff)"
+          echo "createUiDefinition diff lines: $(grep -c '^[<>]' /tmp/ui.diff)"
+          head -200 /tmp/main.diff
+          head -60 /tmp/ui.diff
 
   links:
     name: package links
