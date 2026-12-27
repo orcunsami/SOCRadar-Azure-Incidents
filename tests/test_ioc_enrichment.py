@@ -45,6 +45,18 @@ check(query["$top"] == "1000", "a busy hour must fit in one page")
 expression = timer.get("conditions", [{}])[0].get("expression", "")
 check(expression.startswith("@not(contains(") and TAG in expression, "tagged incidents must not start a run")
 
+
+
+def names(block):
+    for name, action in block.items():
+        yield name
+        for part in (action, action.get("else") or {}, action.get("default") or {}, *(action.get("cases") or {}).values()):
+            yield from names(part.get("actions") or {})
+
+
+found = list(names(actions)) + list(triggers)
+check(len(found) == len(set(found)), f"Logic Apps rejects duplicate names: {sorted({n for n in found if found.count(n) > 1})}")
+
 # Tag first, look up later. A lost race or a failed tag ends a timer run before any lookup.
 order = ["Incident_Id", "Read_Incident", "Stop_If_Already_Enriched", "Tag_If_Needed", "Stop_If_Not_Tagged", "Read_Entities", "Init_Pending"]
 for before, after in zip(order, order[1:]):
@@ -53,7 +65,7 @@ check(actions["Stop_If_Not_Tagged"]["runAfter"].get("Tag_If_Needed", []) == ["Su
       "a failed tag must still reach the stop check")
 for name in ("Stop_If_Already_Enriched", "Stop_If_Not_Tagged"):
     stop = actions[name]
-    check(stop["actions"].get("Stop", {}).get("type") == "Terminate", f"{name} must end the run")
+    check([a["type"] for a in stop["actions"].values()] == ["Terminate"], f"{name} must end the run")
     check("empty(triggerBody()?['object'])" in json.dumps(stop["expression"]), f"{name} must not stop a run started by hand")
 check(actions["Read_Entities"]["runAfter"].get("Stop_If_Not_Tagged") == ["Succeeded"], "lookups must wait for the stop check")
 body = actions["Tag_If_Needed"]["actions"]["Tag_Incident"]["inputs"]["body"]
