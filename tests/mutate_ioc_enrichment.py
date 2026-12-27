@@ -43,7 +43,8 @@ CASES = [
     ("a lost race goes on", PLAYBOOK, lambda d: flow(d)["actions"]["Stop_If_Not_Tagged"]["actions"].clear()),
     ("two actions share a name", PLAYBOOK, lambda d: flow(d)["actions"]["Stop_If_Not_Tagged"]["actions"].update(Already_Enriched={"type": "Compose"})),
     ("the tag write is retried", PLAYBOOK, lambda d: flow(d)["actions"]["Tag_If_Needed"]["actions"]["Tag_Incident"]["inputs"].pop("retryPolicy")),
-    ("other products' incidents are tagged", PLAYBOOK, lambda d: flow(d)["actions"]["Tag_If_Needed"]["expression"]["and"].pop()),
+    ("other products' incidents are tagged", PLAYBOOK, lambda d: swap(flow(d)["actions"]["Tag_If_Needed"]["expression"]["and"][0]["equals"], 0, "[SOCRadar]", "")),
+    ("a text in brackets that ARM reads as an expression", PLAYBOOK, lambda d: flow(d)["actions"]["Incident_Id"].update(inputs="[SOCRadar]")),
     ("lookups start before the stop check", PLAYBOOK, lambda d: flow(d)["actions"]["Init_Pending"].update(runAfter={})),
     ("incident entities ignored", PLAYBOOK, lambda d: swap(flow(d)["actions"]["Filter_Platform_Links"]["inputs"], "from", "body('Read_Entities')?['entities']", "null")),
 ]

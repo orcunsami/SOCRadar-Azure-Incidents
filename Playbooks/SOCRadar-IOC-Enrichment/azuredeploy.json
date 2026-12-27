@@ -262,14 +262,8 @@
                                 "and": [
                                     {
                                         "equals": [
-                                            "@and(equals(actions('Read_Incident')?['status'], 'Succeeded'), not(contains(string(body('Read_Incident')?['properties']?['labels']), '\"SOCRadar-IOC-Enriched\"')))",
+                                            "@and(equals(actions('Read_Incident')?['status'], 'Succeeded'), not(contains(string(body('Read_Incident')?['properties']?['labels']), '\"SOCRadar-IOC-Enriched\"')), contains(coalesce(body('Read_Incident')?['properties']?['title'], ''), '[SOCRadar]'))",
                                             true
-                                        ]
-                                    },
-                                    {
-                                        "contains": [
-                                            "@coalesce(body('Read_Incident')?['properties']?['title'], '')",
-                                            "[SOCRadar]"
                                         ]
                                     }
                                 ]

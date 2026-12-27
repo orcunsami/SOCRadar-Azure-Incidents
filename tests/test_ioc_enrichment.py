@@ -3,6 +3,7 @@
 Usage: python3 tests/test_ioc_enrichment.py [root]
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -53,6 +54,21 @@ def names(block):
         for part in (action, action.get("else") or {}, action.get("default") or {}, *(action.get("cases") or {}).values()):
             yield from names(part.get("actions") or {})
 
+
+def texts(node):
+    if isinstance(node, dict):
+        for value in node.values():
+            yield from texts(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from texts(value)
+    elif isinstance(node, str):
+        yield node
+
+
+for text in texts(playbook):
+    if text.startswith("[") and text.endswith("]") and text not in ("[]",):
+        check(re.match(r"\[(\[|[A-Za-z]+\()", text), f"ARM reads this text as an expression: {text}")
 
 found = list(names(actions)) + list(triggers)
 check(len(found) == len(set(found)), f"Logic Apps rejects duplicate names: {sorted({n for n in found if found.count(n) > 1})}")
