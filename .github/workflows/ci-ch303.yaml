@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  TIP: 9eb431ba350d6348c9dbe9400e1f2d771b0eb7e1
+  TIP: 5639aa222397e9c23069ba141605a16a13801887
   BASE: 930df48470584d6400b46e63734f06ed34ae4021
 
 jobs:
