@@ -60,12 +60,16 @@ flowchart LR
 - It needs an API key with the **IOC Enrichment** entitlement. If this is not your company key, enter it as **IOC Enrichment API key** (`SocradarIocApiKey`). Contact integration@socradar.io to get one.
 - Each answered lookup uses one SOCRadar API credit. `IocMaxIndicators` (default `20`) is the limit per incident.
 - Indicators below `IocRiskScoreThreshold` (default `0`) are listed only in the summary comment.
-- Only open SOCRadar incidents from the last hour are looked up. Each one gets the tag `SOCRadar-IOC-Enriched` and is looked up once.
+- Only open SOCRadar incidents from the last hour are looked up. Each one gets the tag `SOCRadar-IOC-Enriched` and is looked up once. A failed lookup is not repeated; the summary comment lists it. To try again, run the playbook by hand.
 - HTTP 402 in the run history means the key has no entitlement or no credit.
 
 To add it later, deploy again with the same values and select **Yes**. To stop it, disable the **SOCRadar-IOC-Enrichment** Logic App. Selecting **No** in a later deployment does not remove it.
 
-If you installed the earlier version of this playbook, deploy with **Yes**. It is updated in place. You can then delete the automation rule that ran it.
+**If you already have this playbook from its own Deploy button:**
+
+1. Deploy into the same resource group and select **Yes**. The playbook is updated in place.
+2. If you used a separate IOC Enrichment key, enter it again. An empty field switches the playbook to your company key.
+3. Delete the automation rule that ran the playbook. If you keep it, some incidents can be looked up twice.
 
 To run the playbook by hand on an incident, first give Microsoft Sentinel permission: **Settings** > **Settings** > **Playbook permissions** > **Configure permissions**, then select this resource group.
 

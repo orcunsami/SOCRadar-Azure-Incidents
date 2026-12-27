@@ -63,10 +63,14 @@ for before, after in zip(order, order[1:]):
     check(list(actions[after]["runAfter"]) == [before], f"{after} must run after {before}")
 check(actions["Stop_If_Not_Tagged"]["runAfter"].get("Tag_If_Needed", []) == ["Succeeded", "Failed", "TimedOut"],
       "a failed tag must still reach the stop check")
-for name in ("Stop_If_Already_Enriched", "Stop_If_Not_Tagged"):
+for name, ends in (("Stop_If_Already_Enriched", ["Cancelled"]), ("Stop_If_Not_Tagged", ["Cancelled", "Failed"])):
     stop = actions[name]
-    check([a["type"] for a in stop["actions"].values()] == ["Terminate"], f"{name} must end the run")
+    found_ends = [part.split('"')[0] for part in json.dumps(stop["actions"]).split('"runStatus": "')[1:]]
+    check(found_ends == ends, f"{name} must end the run")
     check("empty(triggerBody()?['object'])" in json.dumps(stop["expression"]), f"{name} must not stop a run started by hand")
+check(actions["Tag_If_Needed"]["actions"]["Tag_Incident"]["inputs"].get("retryPolicy") == {"type": "none"},
+      "a repeated tag write fails on its own etag and loses the incident")
+check("[SOCRadar]" in json.dumps(actions["Tag_If_Needed"]["expression"]), "only SOCRadar incidents get the tag")
 check(actions["Read_Entities"]["runAfter"].get("Stop_If_Not_Tagged") == ["Succeeded"], "lookups must wait for the stop check")
 body = actions["Tag_If_Needed"]["actions"]["Tag_Incident"]["inputs"]["body"]
 check(body.get("etag") == "@body('Read_Incident')?['etag']", "the tag write must carry the etag")

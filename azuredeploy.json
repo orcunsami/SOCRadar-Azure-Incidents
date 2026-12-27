@@ -5586,7 +5586,7 @@
                                                     },
                                                     {
                                                         "equals": [
-                                                            "@or(contains(string(body('Read_Incident')?['properties']?['labels']), '\"SOCRadar-IOC-Enriched\"'), not(equals(actions('Read_Incident')?['status'], 'Succeeded')))",
+                                                            "@contains(string(body('Read_Incident')?['properties']?['labels']), '\"SOCRadar-IOC-Enriched\"')",
                                                             true
                                                         ]
                                                     }
@@ -5621,6 +5621,12 @@
                                                             "@and(equals(actions('Read_Incident')?['status'], 'Succeeded'), not(contains(string(body('Read_Incident')?['properties']?['labels']), '\"SOCRadar-IOC-Enriched\"')))",
                                                             true
                                                         ]
+                                                    },
+                                                    {
+                                                        "contains": [
+                                                            "@coalesce(body('Read_Incident')?['properties']?['title'], '')",
+                                                            "[SOCRadar]"
+                                                        ]
                                                     }
                                                 ]
                                             },
@@ -5637,6 +5643,9 @@
                                                         "body": {
                                                             "etag": "@body('Read_Incident')?['etag']",
                                                             "properties": "@setProperty(body('Read_Incident')?['properties'], 'labels', union(coalesce(body('Read_Incident')?['properties']?['labels'], json('[]')), json('[{\"labelName\": \"SOCRadar-IOC-Enriched\", \"labelType\": \"User\"}]')))"
+                                                        },
+                                                        "retryPolicy": {
+                                                            "type": "none"
                                                         }
                                                     },
                                                     "runAfter": {}
@@ -5664,10 +5673,47 @@
                                                 ]
                                             },
                                             "actions": {
-                                                "Not_Tagged": {
-                                                    "type": "Terminate",
-                                                    "inputs": {
-                                                        "runStatus": "Cancelled"
+                                                "If_Another_Run_Has_It": {
+                                                    "type": "If",
+                                                    "expression": {
+                                                        "or": [
+                                                            {
+                                                                "equals": [
+                                                                    "@actions('Tag_Incident')?['outputs']?['statusCode']",
+                                                                    409
+                                                                ]
+                                                            },
+                                                            {
+                                                                "equals": [
+                                                                    "@actions('Tag_Incident')?['outputs']?['statusCode']",
+                                                                    412
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    "actions": {
+                                                        "Leave_To_Another_Run": {
+                                                            "type": "Terminate",
+                                                            "inputs": {
+                                                                "runStatus": "Cancelled"
+                                                            },
+                                                            "runAfter": {}
+                                                        }
+                                                    },
+                                                    "else": {
+                                                        "actions": {
+                                                            "Tag_Failed": {
+                                                                "type": "Terminate",
+                                                                "inputs": {
+                                                                    "runStatus": "Failed",
+                                                                    "runError": {
+                                                                        "code": "IncidentNotTagged",
+                                                                        "message": "The incident could not be read or tagged. No API credit was used. The next check tries again."
+                                                                    }
+                                                                },
+                                                                "runAfter": {}
+                                                            }
+                                                        }
                                                     },
                                                     "runAfter": {}
                                                 }

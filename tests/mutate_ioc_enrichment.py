@@ -41,7 +41,9 @@ CASES = [
     ("tag write without etag", PLAYBOOK, lambda d: flow(d)["actions"]["Tag_If_Needed"]["actions"]["Tag_Incident"]["inputs"]["body"].pop("etag")),
     ("another tag is written", PLAYBOOK, lambda d: swap(flow(d)["actions"]["Tag_If_Needed"]["actions"]["Tag_Incident"]["inputs"]["body"], "properties", "SOCRadar-IOC-Enriched", "Other")),
     ("a lost race goes on", PLAYBOOK, lambda d: flow(d)["actions"]["Stop_If_Not_Tagged"]["actions"].clear()),
-    ("two actions share a name", PLAYBOOK, lambda d: flow(d)["actions"]["Stop_If_Not_Tagged"].update(actions={"Already_Enriched": {"type": "Terminate"}})),
+    ("two actions share a name", PLAYBOOK, lambda d: flow(d)["actions"]["Stop_If_Not_Tagged"]["actions"].update(Already_Enriched={"type": "Compose"})),
+    ("the tag write is retried", PLAYBOOK, lambda d: flow(d)["actions"]["Tag_If_Needed"]["actions"]["Tag_Incident"]["inputs"].pop("retryPolicy")),
+    ("other products' incidents are tagged", PLAYBOOK, lambda d: flow(d)["actions"]["Tag_If_Needed"]["expression"]["and"].pop()),
     ("lookups start before the stop check", PLAYBOOK, lambda d: flow(d)["actions"]["Init_Pending"].update(runAfter={})),
     ("incident entities ignored", PLAYBOOK, lambda d: swap(flow(d)["actions"]["Filter_Platform_Links"]["inputs"], "from", "body('Read_Entities')?['entities']", "null")),
 ]
