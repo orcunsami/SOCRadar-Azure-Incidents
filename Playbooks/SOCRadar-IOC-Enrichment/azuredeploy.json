@@ -3,10 +3,10 @@
     "contentVersion": "1.0.0",
     "metadata": {
         "title": "SOCRadar-IOC-Enrichment",
-        "description": "Looks up incident entities in SOCRadar IOC Enrichment. Adds the result as an incident comment.",
-        "version": "1.2.0",
+        "description": "Looks up the indicators of new SOCRadar incidents in SOCRadar IOC Enrichment. Adds the result as an incident comment.",
+        "version": "1.3.0",
         "author": "SOCRadar",
-        "lastUpdateTime": "2026-12-25T00:00:00.000Z"
+        "lastUpdateTime": "2026-12-27T00:00:00.000Z"
     },
     "parameters": {
         "PlaybookName": {
@@ -71,7 +71,7 @@
             "type": "string",
             "defaultValue": "",
             "metadata": {
-                "description": "Object ID of the Azure Security Insights service principal. Microsoft Sentinel needs Automation Contributor on this resource group to run the playbook. Leave empty to grant it later from Microsoft Sentinel > Settings > Playbook permissions."
+                "description": "Optional. Object ID of the Azure Security Insights service principal. Needed only to run the playbook by hand on an incident or from your own automation rule. You can also grant it later from Microsoft Sentinel > Settings > Playbook permissions."
             }
         },
         "SentinelRoleLevel": {
@@ -148,6 +148,9 @@
                         },
                         "ManagementEndpoint": {
                             "type": "String"
+                        },
+                        "WorkspaceId": {
+                            "type": "String"
                         }
                     },
                     "triggers": {
@@ -164,9 +167,182 @@
                                 },
                                 "path": "/incident-creation"
                             }
+                        },
+                        "New_SOCRadar_incidents": {
+                            "type": "Http",
+                            "recurrence": {
+                                "frequency": "Minute",
+                                "interval": 5
+                            },
+                            "splitOn": "@triggerBody()?['value']",
+                            "conditions": [
+                                {
+                                    "expression": "@not(contains(string(triggerBody()?['properties']?['labels']), '\"SOCRadar-IOC-Enriched\"'))"
+                                }
+                            ],
+                            "inputs": {
+                                "method": "GET",
+                                "uri": "@{concat(parameters('ManagementEndpoint'), substring(parameters('WorkspaceId'), 1), '/providers/Microsoft.SecurityInsights/incidents')}",
+                                "queries": {
+                                    "api-version": "2024-03-01",
+                                    "$top": "1000",
+                                    "$orderby": "properties/createdTimeUtc desc",
+                                    "$filter": "properties/labels/any(l: l/labelName eq 'SOCRadar') and properties/createdTimeUtc ge @{addMinutes(utcNow(), -60, 'yyyy-MM-ddTHH:mm:ssZ')} and properties/status ne 'Closed'"
+                                },
+                                "authentication": {
+                                    "type": "ManagedServiceIdentity",
+                                    "audience": "@{parameters('ManagementEndpoint')}"
+                                }
+                            }
                         }
                     },
                     "actions": {
+                        "Incident_Id": {
+                            "type": "Compose",
+                            "inputs": "@coalesce(triggerBody()?['object']?['id'], triggerBody()?['id'])",
+                            "runAfter": {}
+                        },
+                        "Read_Incident": {
+                            "type": "Http",
+                            "inputs": {
+                                "method": "GET",
+                                "uri": "@{concat(parameters('ManagementEndpoint'), substring(outputs('Incident_Id'), 1), '?api-version=2024-03-01')}",
+                                "authentication": {
+                                    "type": "ManagedServiceIdentity",
+                                    "audience": "@{parameters('ManagementEndpoint')}"
+                                }
+                            },
+                            "runAfter": {
+                                "Incident_Id": [
+                                    "Succeeded"
+                                ]
+                            }
+                        },
+                        "Stop_If_Already_Enriched": {
+                            "type": "If",
+                            "expression": {
+                                "and": [
+                                    {
+                                        "equals": [
+                                            "@empty(triggerBody()?['object'])",
+                                            true
+                                        ]
+                                    },
+                                    {
+                                        "equals": [
+                                            "@or(contains(string(body('Read_Incident')?['properties']?['labels']), '\"SOCRadar-IOC-Enriched\"'), not(equals(actions('Read_Incident')?['status'], 'Succeeded')))",
+                                            true
+                                        ]
+                                    }
+                                ]
+                            },
+                            "actions": {
+                                "Stop": {
+                                    "type": "Terminate",
+                                    "inputs": {
+                                        "runStatus": "Cancelled"
+                                    },
+                                    "runAfter": {}
+                                }
+                            },
+                            "else": {
+                                "actions": {}
+                            },
+                            "runAfter": {
+                                "Read_Incident": [
+                                    "Succeeded",
+                                    "Failed",
+                                    "TimedOut"
+                                ]
+                            }
+                        },
+                        "Tag_If_Needed": {
+                            "type": "If",
+                            "expression": {
+                                "and": [
+                                    {
+                                        "equals": [
+                                            "@and(equals(actions('Read_Incident')?['status'], 'Succeeded'), not(contains(string(body('Read_Incident')?['properties']?['labels']), '\"SOCRadar-IOC-Enriched\"')))",
+                                            true
+                                        ]
+                                    }
+                                ]
+                            },
+                            "actions": {
+                                "Tag_Incident": {
+                                    "type": "Http",
+                                    "inputs": {
+                                        "method": "PUT",
+                                        "uri": "@{concat(parameters('ManagementEndpoint'), substring(outputs('Incident_Id'), 1), '?api-version=2024-03-01')}",
+                                        "authentication": {
+                                            "type": "ManagedServiceIdentity",
+                                            "audience": "@{parameters('ManagementEndpoint')}"
+                                        },
+                                        "body": {
+                                            "etag": "@body('Read_Incident')?['etag']",
+                                            "properties": "@setProperty(body('Read_Incident')?['properties'], 'labels', union(coalesce(body('Read_Incident')?['properties']?['labels'], json('[]')), json('[{\"labelName\": \"SOCRadar-IOC-Enriched\", \"labelType\": \"User\"}]')))"
+                                        }
+                                    },
+                                    "runAfter": {}
+                                }
+                            },
+                            "else": {
+                                "actions": {}
+                            },
+                            "runAfter": {
+                                "Stop_If_Already_Enriched": [
+                                    "Succeeded"
+                                ]
+                            }
+                        },
+                        "Stop_If_Not_Tagged": {
+                            "type": "If",
+                            "expression": {
+                                "and": [
+                                    {
+                                        "equals": [
+                                            "@and(empty(triggerBody()?['object']), not(equals(actions('Tag_Incident')?['status'], 'Succeeded')))",
+                                            true
+                                        ]
+                                    }
+                                ]
+                            },
+                            "actions": {
+                                "Stop": {
+                                    "type": "Terminate",
+                                    "inputs": {
+                                        "runStatus": "Cancelled"
+                                    },
+                                    "runAfter": {}
+                                }
+                            },
+                            "else": {
+                                "actions": {}
+                            },
+                            "runAfter": {
+                                "Tag_If_Needed": [
+                                    "Succeeded",
+                                    "Failed",
+                                    "TimedOut"
+                                ]
+                            }
+                        },
+                        "Read_Entities": {
+                            "type": "Http",
+                            "inputs": {
+                                "method": "POST",
+                                "uri": "@{concat(parameters('ManagementEndpoint'), substring(outputs('Incident_Id'), 1), '/entities?api-version=2024-03-01')}",
+                                "authentication": {
+                                    "type": "ManagedServiceIdentity",
+                                    "audience": "@{parameters('ManagementEndpoint')}"
+                                }
+                            },
+                            "runAfter": {
+                                "Stop_If_Not_Tagged": [
+                                    "Succeeded"
+                                ]
+                            }
+                        },
                         "Init_Pending": {
                             "type": "InitializeVariable",
                             "inputs": {
@@ -178,7 +354,13 @@
                                     }
                                 ]
                             },
-                            "runAfter": {}
+                            "runAfter": {
+                                "Read_Entities": [
+                                    "Succeeded",
+                                    "Failed",
+                                    "TimedOut"
+                                ]
+                            }
                         },
                         "Init_Failed": {
                             "type": "InitializeVariable",
@@ -250,7 +432,7 @@
                         },
                         "Extract_Alarm_Id": {
                             "type": "Compose",
-                            "inputs": "@split(split(concat(coalesce(triggerBody()?['object']?['properties']?['title'], ''), '#'), '#')[1], ' ')[0]",
+                            "inputs": "@split(split(concat(coalesce(body('Read_Incident')?['properties']?['title'], triggerBody()?['object']?['properties']?['title'], ''), '#'), '#')[1], ' ')[0]",
                             "runAfter": {
                                 "Init_Lookup_Failed": [
                                     "Succeeded"
@@ -368,7 +550,7 @@
                                     "expression": "@greater(length(variables('Indicators')), 0)",
                                     "limit": {
                                         "count": 3,
-                                        "timeout": "PT1H"
+                                        "timeout": "PT15M"
                                     },
                                     "actions": {
                                         "Delay_Before_Reread": {
@@ -385,7 +567,7 @@
                                             "type": "Http",
                                             "inputs": {
                                                 "method": "POST",
-                                                "uri": "@{concat(parameters('ManagementEndpoint'), substring(triggerBody()?['object']?['id'], 1), '/entities?api-version=2024-03-01')}",
+                                                "uri": "@{concat(parameters('ManagementEndpoint'), substring(outputs('Incident_Id'), 1), '/entities?api-version=2024-03-01')}",
                                                 "authentication": {
                                                     "type": "ManagedServiceIdentity",
                                                     "audience": "@{parameters('ManagementEndpoint')}"
@@ -495,7 +677,7 @@
                                         "method": "post",
                                         "path": "/Incidents/Comment",
                                         "body": {
-                                            "incidentArmId": "@triggerBody()?['object']?['id']",
+                                            "incidentArmId": "@outputs('Incident_Id')",
                                             "message": "<h3>SOCRadar IOC Enrichment</h3>@{if(or(variables('LookupFailed'), equals(coalesce(actions('Fetch_Alarm')?['status'], ''), 'Failed'), equals(coalesce(actions('Fetch_Alarm')?['status'], ''), 'TimedOut')), 'Indicators could not be checked: reading the incident or the SOCRadar alarm failed. Check the playbook run history, then run the playbook again.', concat('No indicator found. This incident has no IP, domain, URL or file hash apart from SOCRadar platform links. Run this playbook again if entities appear later.', if(equals(parameters('CompanyId'), ''), ' Setting CompanyId also reads the related entities of the SOCRadar alarm.', '')))}<br>No API credit was used."
                                         }
                                     },
@@ -721,7 +903,7 @@
                                                                                 "method": "post",
                                                                                 "path": "/Incidents/Comment",
                                                                                 "body": {
-                                                                                    "incidentArmId": "@triggerBody()?['object']?['id']",
+                                                                                    "incidentArmId": "@outputs('Incident_Id')",
                                                                                     "message": "<h3>SOCRadar IOC Enrichment</h3><b>Indicator:</b> @{replace(replace(replace(coalesce(body('Enrich_IOC')?['details']?['name'], outputs('Get_Indicator_Value')), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')} (@{coalesce(body('Enrich_IOC')?['details']?['object_type'], 'unknown')})<br><b>Risk Score:</b> @{coalesce(first(coalesce(body('Enrich_IOC')?['details']?['score'], json('[]'))), 0)} / 100<br><b>Signal Strength:</b> @{if(empty(string(body('Enrich_IOC')?['details']?['ioc_signal_strength'])), 'N/A', string(body('Enrich_IOC')?['details']?['ioc_signal_strength']))}<br><b>Whitelisted:</b> @{coalesce(body('Enrich_IOC')?['details']?['is_whitelisted'], false)}<br><b>Categories:</b> malware=@{coalesce(body('Enrich_IOC')?['categorization']?['malware'], false)}, threat_actor=@{coalesce(body('Enrich_IOC')?['categorization']?['threat_actor'], false)}, tor=@{coalesce(body('Enrich_IOC')?['categorization']?['tor'], false)}, vpn=@{coalesce(body('Enrich_IOC')?['categorization']?['vpn'], false)}, proxy=@{coalesce(body('Enrich_IOC')?['categorization']?['proxy'], false)}, scanner=@{coalesce(body('Enrich_IOC')?['categorization']?['scanner'], false)}<br><b>Threat Actors:</b> @{if(empty(body('Select_ThreatActor_Names')), 'None', join(body('Select_ThreatActor_Names'), ', '))}<br><b>Malware:</b> @{if(empty(body('Select_Malware_Names')), 'None', join(body('Select_Malware_Names'), ', '))}<br><b>Campaign:</b> @{if(empty(string(body('Enrich_IOC')?['top_classifications']?['campaign'])), 'N/A', string(body('Enrich_IOC')?['top_classifications']?['campaign']))}<br><b>Geo / ASN:</b> @{coalesce(body('Enrich_IOC')?['details']?['extra_info']?['city_name'], 'N/A')}, @{coalesce(body('Enrich_IOC')?['details']?['extra_info']?['region_name'], 'N/A')} (@{coalesce(body('Enrich_IOC')?['details']?['extra_info']?['asn_name'], 'N/A')})<br><b>Feed Sources:</b> @{length(coalesce(body('Enrich_IOC')?['details']?['feed_source_list'], json('[]')))}<br><b>VirusTotal:</b> @{coalesce(body('Enrich_IOC')?['details']?['vt_link'], 'N/A')}<br><i>Powered by SOCRadar IOC Enrichment</i>"
                                                                                 }
                                                                             },
@@ -851,7 +1033,7 @@
                                         "method": "post",
                                         "path": "/Incidents/Comment",
                                         "body": {
-                                            "incidentArmId": "@triggerBody()?['object']?['id']",
+                                            "incidentArmId": "@outputs('Incident_Id')",
                                             "message": "<h3>SOCRadar IOC Enrichment - summary</h3><b>Indicators submitted:</b> @{length(outputs('Build_Entity_List'))}<br><b>Awaiting first lookup:</b> @{length(variables('PendingIndicators'))}@{if(greater(length(variables('PendingIndicators')), 0), concat(' - ', replace(replace(replace(join(variables('PendingIndicators'), ', '), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')), '')}<br><b>Below the risk threshold or whitelisted:</b> @{length(variables('NoSignalIndicators'))}@{if(greater(length(variables('NoSignalIndicators')), 0), concat(' - ', replace(replace(replace(join(variables('NoSignalIndicators'), ', '), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')), '')}<br><b>Not enriched:</b> @{length(variables('FailedIndicators'))}@{if(greater(length(variables('FailedIndicators')), 0), concat(' - ', replace(replace(replace(join(variables('FailedIndicators'), ', '), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')), '')}@{if(greater(length(variables('PendingIndicators')), 0), '<br>SOCRadar is still preparing the awaiting indicators. The playbook looked them up twice. No credit was used. Run this playbook on the incident again later. A re-run looks up every indicator again and uses a credit for each answered one.', '')}<br><i>Powered by SOCRadar IOC Enrichment</i>"
                                         }
                                     },
@@ -876,7 +1058,7 @@
                                 ]
                             },
                             "inputs": {
-                                "from": "@union(coalesce(triggerBody()?['object']?['properties']?['relatedEntities'], json('[]')), coalesce(body('Map_Alarm_Entities'), json('[]')))",
+                                "from": "@union(coalesce(triggerBody()?['object']?['properties']?['relatedEntities'], json('[]')), coalesce(body('Read_Entities')?['entities'], json('[]')), coalesce(body('Map_Alarm_Entities'), json('[]')))",
                                 "where": "@and(not(empty(concat(coalesce(item()?['properties']?['address'], ''), coalesce(item()?['properties']?['domainName'], ''), coalesce(item()?['properties']?['url'], ''), coalesce(item()?['properties']?['hashValue'], '')))), not(startsWith(toLower(coalesce(item()?['properties']?['url'], '')), 'https://platform.socradar.com/')), not(startsWith(toLower(coalesce(item()?['properties']?['url'], '')), 'http://platform.socradar.com/')))"
                             }
                         }
@@ -914,6 +1096,9 @@
                     },
                     "ManagementEndpoint": {
                         "value": "[environment().resourceManager]"
+                    },
+                    "WorkspaceId": {
+                        "value": "[variables('workspaceResourceId')]"
                     }
                 }
             }
@@ -988,7 +1173,7 @@
         },
         "trigger": {
             "type": "string",
-            "value": "Microsoft Sentinel incident creation"
+            "value": "Every 5 minutes for new SOCRadar incidents, or run it on an incident"
         },
         "enrichmentApi": {
             "type": "string",
@@ -1000,7 +1185,7 @@
         },
         "note": {
             "type": "string",
-            "value": "After deployment, create a Microsoft Sentinel automation rule to run this playbook on incident creation (portal step). For SOCRadar-Alarm-Import incidents, set CompanyId so the playbook fetches the alarm's related entities from SOCRadar. IOC enrichment calls indicator_details, which needs a Standard Licensed APIs (advanced tier) key -- set SocradarIocApiKey if yours differs from SocradarApiKey. Handles 200 (enrich), 202 (pending), 404/4xx (skip) gracefully."
+            "value": "New SOCRadar incidents are enriched every 5 minutes. No automation rule is needed. IOC enrichment needs an API key with the IOC Enrichment entitlement; set SocradarIocApiKey if it differs from SocradarApiKey."
         }
     }
 }

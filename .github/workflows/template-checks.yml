@@ -52,6 +52,15 @@ jobs:
       - name: Deployment form matches ARM parameters
         run: python3 tests/test_deployment_form.py
 
+      - name: Embedded IOC Enrichment playbook equals its own template
+        run: python3 tools/embed_ioc_playbook.py --check
+
+      - name: IOC Enrichment starts by itself, once per incident
+        run: python3 tests/test_ioc_enrichment.py
+
+      - name: The IOC Enrichment test catches a broken playbook
+        run: python3 tests/mutate_ioc_enrichment.py
+
       - name: Every Analytic Rule parses as YAML
         run: |
           set -e

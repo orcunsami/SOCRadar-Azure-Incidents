@@ -46,7 +46,7 @@ MARK_URI = ("@{parameters('ManagementBaseUrl')}/subscriptions/@{parameters('Subs
             + ALARM + "}?api-version=2024-10-01-preview")
 RELATE_URI = ("@{parameters('ManagementBaseUrl')}@{items('For_Each_Missing_Entity')?['id']}"
               "/relations/50c8ada8-0000-4000-9000-@{" + ALARM + "}?api-version=2023-11-01")
-IOC_ALARM_ID = ("@split(split(concat(coalesce(triggerBody()?['object']?['properties']?['title'], ''), '#'), '#')[1], ' ')[0]")
+IOC_ALARM_ID = ("@split(split(concat(coalesce(body('Read_Incident')?['properties']?['title'], triggerBody()?['object']?['properties']?['title'], ''), '#'), '#')[1], ' ')[0]")
 
 
 def check(condition, message):

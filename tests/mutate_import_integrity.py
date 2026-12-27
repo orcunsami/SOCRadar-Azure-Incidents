@@ -147,11 +147,11 @@ AST = [
 
 IOC_TEXT = [
     ("the alarm id is read from the last '#' segment",
-     "split(split(concat(coalesce(triggerBody()?['object']?['properties']?['title'], ''), '#'), '#')[1], ' ')[0]",
-     "first(split(last(split(coalesce(triggerBody()?['object']?['properties']?['title'], ''), '#')), ' '))"),
+     "split(split(concat(coalesce(body('Read_Incident')?['properties']?['title'], triggerBody()?['object']?['properties']?['title'], ''), '#'), '#')[1], ' ')[0]",
+     "first(split(last(split(coalesce(body('Read_Incident')?['properties']?['title'], triggerBody()?['object']?['properties']?['title'], ''), '#')), ' '))"),
     ("a title with no '#' relies on if() skipping the unused branch",
-     "split(split(concat(coalesce(triggerBody()?['object']?['properties']?['title'], ''), '#'), '#')[1], ' ')[0]",
-     "if(contains(coalesce(triggerBody()?['object']?['properties']?['title'], ''), '#'), split(split(coalesce(triggerBody()?['object']?['properties']?['title'], ''), '#')[1], ' ')[0], '')"),
+     "split(split(concat(coalesce(body('Read_Incident')?['properties']?['title'], triggerBody()?['object']?['properties']?['title'], ''), '#'), '#')[1], ' ')[0]",
+     "if(contains(coalesce(body('Read_Incident')?['properties']?['title'], triggerBody()?['object']?['properties']?['title'], ''), '#'), split(split(coalesce(body('Read_Incident')?['properties']?['title'], triggerBody()?['object']?['properties']?['title'], ''), '#')[1], ' ')[0], '')"),
     ("the second word is read instead of the first",
      "' ')[0]\"", "' ')[1]\""),
     ("the title is split on '@'",

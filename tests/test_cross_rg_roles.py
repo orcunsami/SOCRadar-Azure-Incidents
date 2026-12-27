@@ -63,6 +63,8 @@ for rel in FILES:
     for resource in template["resources"]:
         if resource["type"] != "Microsoft.Resources/deployments":
             continue
+        if resource["name"] == "deploy-ioc-enrichment":
+            continue  # a whole playbook template with its own identity and roles
         inner = resource["properties"]["template"]["resources"]
         if isinstance(inner, dict):
             inner = inner.values()

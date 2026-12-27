@@ -44,35 +44,30 @@ and the next run starts over.
 
 Alarms and audit events are also written to custom Log Analytics tables. Hunting queries, analytic rules, and the workbook read from them. All three (audit, alarms table, workbook) are toggleable at deploy time.
 
-### IOC Enrichment (optional add-on)
+### IOC Enrichment (optional)
 
-Deployed separately from the main template. When an incident is created, this playbook looks up each related entity (IP, domain, URL, file hash) in **SOCRadar IOC Enrichment** and posts a comment with the risk score, signal strength, categorization, and threat actors.
+Off by default. To install it, set **IOC Enrichment** to **Yes** on the **Additional features** tab of the deployment form. In the CLI, set `DeployIocEnrichment=true`.
+
+The playbook checks for new SOCRadar incidents every 5 minutes. It looks up their IP, domain, URL and file hash entities in SOCRadar and adds the result as comments. No automation rule is needed.
 
 ```mermaid
 flowchart LR
-    A["Microsoft Sentinel<br/>Incident"] --> B["SOCRadar-IOC-Enrichment<br/>Logic App"]
+    A["New SOCRadar<br/>incident"] --> B["SOCRadar-IOC-Enrichment<br/>Logic App"]
     B --> C["SOCRadar IOC Enrichment<br/>indicator_details API"]
-    C --> D["Incident Comment<br/>risk score + context"]
+    C --> D["Incident comment<br/>risk score + context"]
 ```
 
-Deploy `Playbooks/SOCRadar-IOC-Enrichment/azuredeploy.json` on its own:
+- It needs an API key with the **IOC Enrichment** entitlement. If this is not your company key, enter it as **IOC Enrichment API key** (`SocradarIocApiKey`). Contact integration@socradar.io to get one.
+- Each answered lookup uses one SOCRadar API credit. `IocMaxIndicators` (default `20`) is the limit per incident.
+- Indicators below `IocRiskScoreThreshold` (default `0`) are listed only in the summary comment.
+- Only open SOCRadar incidents from the last hour are looked up. Each one gets the tag `SOCRadar-IOC-Enriched` and is looked up once.
+- HTTP 402 in the run history means the key has no entitlement or no credit.
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Forcunsami%2FSOCRadar-Azure-Incidents%2Fmaster%2FPlaybooks%2FSOCRadar-IOC-Enrichment%2Fazuredeploy.json)
+To add it later, deploy again with the same values and select **Yes**. To stop it, disable the **SOCRadar-IOC-Enrichment** Logic App. Selecting **No** in a later deployment does not remove it.
 
-Notes:
+If you installed the earlier version of this playbook, deploy with **Yes**. It is updated in place. You can then delete the automation rule that ran it.
 
-- `SocradarApiKey` is your normal company key (same one used by Import/Sync), used here to fetch the original alarm's related entities. IOC enrichment itself needs a **separate** key with the **IOC Enrichment** entitlement (Standard Licensed APIs / advanced tier -- contact integration@socradar.io). Set `SocradarIocApiKey` to that key; leave it empty to reuse `SocradarApiKey` for enrichment too. If the key used for enrichment lacks the entitlement, calls return HTTP 402 and nothing is enriched; the playbook then posts a single summary comment that lists the indicators under "Not enriched". It does not name the cause, so look for HTTP 402 in the run history.
-- `MaxIndicators` (default `20`) caps how many indicators one incident enriches. Each enrichment spends one SOCRadar API credit, and an alarm incident can carry 100 entities, so raise it only if your credit budget allows.
-- `RiskScoreThreshold` (default `0`) -- only comments when the score is at or above this value. Benign whitelisted indicators scoring 0 are skipped.
-- Indicators that are still being looked up (HTTP 202) or that failed are collected into one summary comment instead of one comment each.
-- Microsoft Sentinel needs permission on this resource group before it can run the playbook. Either pass `SentinelServicePrincipalObjectId` at deploy time, or afterwards open **Microsoft Sentinel > Settings > Playbook permissions > Configure permissions** and add this resource group. Without it, running the playbook fails with `Missing required permissions for Microsoft Sentinel on the playbook resource`.
-
-  ```bash
-  az ad sp list --filter "appId eq '98785600-1bb7-4fb9-b9fa-19afe2c8a360'" --query "[0].id" -o tsv
-  ```
-
-- After deployment, create a Microsoft Sentinel **automation rule** (when an incident is created -> run this playbook) in the portal.
-- Microsoft Sentinel **Responder** role is sufficient for the playbook itself.
+To run the playbook by hand on an incident, first give Microsoft Sentinel permission: **Settings** > **Settings** > **Playbook permissions** > **Configure permissions**, then select this resource group.
 
 ## Prerequisites
 
@@ -193,6 +188,10 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 | `IncidentMode` | `AlertBacked` | `AlertBacked` writes the alarms to `SOCRadar_Alarms_CL` and a scheduled analytics rule raises one alert and one incident per alarm, which is what makes them show up in the Microsoft Defender portal. `Direct` creates the incidents from the import Logic App; they never reach the Defender portal, and it is the only value that works when the workspace is in another resource group -- see [Incident mode](#incident-mode) |
 | `SyncSeverity` | `true` | Push the Microsoft Sentinel severity back to SOCRadar on close. Raise-only, a severity is never lowered -- see [Severity write-back](#severity-write-back) |
 | `EnableIoCEnrichment` | `true` | **Extract entities** adds IP, domain and URL entities to Direct incidents through bookmarks. Defender compatible rules map entities automatically (see [IoC Entity Enrichment](#ioc-entity-enrichment)) |
+| `DeployIocEnrichment` | `false` | Also installs the IOC Enrichment playbook -- see [IOC Enrichment](#ioc-enrichment-optional) |
+| `SocradarIocApiKey` | empty | API key with the IOC Enrichment entitlement. Empty uses `SocradarApiKey` |
+| `IocMaxIndicators` | `20` | Lookups per incident, 1 to 100 |
+| `IocRiskScoreThreshold` | `0` | Lowest risk score that gets its own comment, 0 to 100 |
 | `EnableAuditLogging` | `true` | Writes audit events to `SOCRadarAuditLog_CL` |
 | `EnableCredentialRule` | `true` | `AlertBacked` only. `false` switches off the rule that raises an incident for every credential and botnet alarm; those alarms get no incident from any rule -- see [The five rules](#the-five-rules) |
 | `DeploySampleAutomationRules` | `false` | `AlertBacked` only. `true` adds two example automation rules to copy from -- see [Sample automation rules](#sample-automation-rules) |
@@ -321,7 +320,7 @@ key. Every action that sends the key has its inputs hidden in run history. Alarm
 visible; restrict access to the Logic Apps and workspace to authorized users.
 Nothing runs while a Logic App is **Disabled**.
 
-If you installed the IoC Enrichment playbook, it has its own `SocradarApiKey` (and an optional
+If you installed IOC Enrichment, its playbook has its own `SocradarApiKey` (and an optional
 `SocradarIocApiKey`); change them the same way.
 
 ### Azure CLI

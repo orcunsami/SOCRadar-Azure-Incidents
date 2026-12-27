@@ -576,6 +576,68 @@
                 }
               ]
             }
+          },
+          {
+            "name": "DeployIocEnrichment",
+            "type": "Microsoft.Common.DropDown",
+            "label": "IOC Enrichment",
+            "toolTip": "Look up the indicators of each new SOCRadar incident and add the result as a comment. Each answered lookup uses one SOCRadar API credit.",
+            "defaultValue": "No",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Yes",
+                  "value": "true"
+                },
+                {
+                  "label": "No",
+                  "value": "false"
+                }
+              ]
+            }
+          },
+          {
+            "name": "SocradarIocApiKey",
+            "type": "Microsoft.Common.PasswordBox",
+            "label": {
+              "password": "IOC Enrichment API key (optional)",
+              "confirmPassword": "Confirm the IOC Enrichment API key"
+            },
+            "toolTip": "Leave empty if your SOCRadar API key is entitled to IOC Enrichment.",
+            "options": {
+              "hideConfirmation": true
+            },
+            "constraints": {
+              "required": false
+            },
+            "visible": "[bool(steps('features').DeployIocEnrichment)]"
+          },
+          {
+            "name": "IocMaxIndicators",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Lookups per incident",
+            "toolTip": "Maximum number of indicators looked up for one incident.",
+            "defaultValue": "20",
+            "constraints": {
+              "required": true,
+              "regex": "^0*([1-9]|[1-9][0-9]|100)$",
+              "validationMessage": "Enter a number from 1 to 100."
+            },
+            "visible": "[bool(steps('features').DeployIocEnrichment)]"
+          },
+          {
+            "name": "IocRiskScoreThreshold",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Lowest risk score to comment",
+            "toolTip": "Indicators below this score are listed only in the summary comment.",
+            "defaultValue": "0",
+            "constraints": {
+              "required": true,
+              "regex": "^0*([0-9]|[1-9][0-9]|100)$",
+              "validationMessage": "Enter a number from 0 to 100."
+            },
+            "visible": "[bool(steps('features').DeployIocEnrichment)]"
           }
         ]
       }
@@ -604,7 +666,11 @@
       "EnableAuditLogging": "[bool(steps('features').EnableAuditLogging)]",
       "EnableIoCEnrichment": "[bool(steps('features').EnableIoCEnrichment)]",
       "EnableCredentialRule": "[bool(steps('features').EnableCredentialRule)]",
-      "DeploySampleAutomationRules": "[bool(steps('features').DeploySampleAutomationRules)]"
+      "DeploySampleAutomationRules": "[bool(steps('features').DeploySampleAutomationRules)]",
+      "DeployIocEnrichment": "[bool(steps('features').DeployIocEnrichment)]",
+      "SocradarIocApiKey": "[if(bool(steps('features').DeployIocEnrichment), steps('features').SocradarIocApiKey, '')]",
+      "IocMaxIndicators": "[if(bool(steps('features').DeployIocEnrichment), int(steps('features').IocMaxIndicators), 20)]",
+      "IocRiskScoreThreshold": "[if(bool(steps('features').DeployIocEnrichment), int(steps('features').IocRiskScoreThreshold), 0)]"
     }
   }
 }

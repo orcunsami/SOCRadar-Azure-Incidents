@@ -14,6 +14,9 @@ INDIVIDUAL_STATUSES = {"ImportOpen", "ImportOnHold", "ImportClosed"}
 ALL_STATUS_REFERENCE = "coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))"
 DIRECT_MODE = "equals(steps('incidentSync').IncidentMode, 'Direct')"
 NEW_WORKSPACE = "bool(basics('DeployNewWorkspace'))"
+IOC_ON = "bool(steps('features').DeployIocEnrichment)"
+# Shown only when IOC Enrichment is selected. The fallback is the ARM default.
+IOC_INPUTS = {"SocradarIocApiKey": "''", "IocMaxIndicators": "20", "IocRiskScoreThreshold": "0"}
 SCOPE_DEFAULTS = {
     "WorkspaceLocation": ("[resourceGroup().location]", "location()", NEW_WORKSPACE),
     "WorkspaceResourceGroup": ("[resourceGroup().name]", "resourceGroup().name", f"not({DIRECT_MODE})"),
@@ -147,6 +150,10 @@ def check_parameter(name, parameter, control, reference, output):
             default = int(default)
             reference = f"int({reference})"
 
+    if name == "SocradarIocApiKey":
+        assert "defaultValue" not in control and constraints.get("required") is False, f"{name}: the separate key is optional"
+        default = ""
+
     assert type(default) is type(parameter.get("defaultValue")), f"{name}: default type differs"
     assert default == parameter.get("defaultValue"), f"{name}: default differs"
 
@@ -159,6 +166,9 @@ def check_parameter(name, parameter, control, reference, output):
         assert control["visible"] == f"[{DIRECT_MODE}]", f"{name}: must be visible only in Direct mode"
     elif name == "WorkspaceLocation":
         assert control["visible"] == f"[not({NEW_WORKSPACE})]", f"{name}: must be hidden when creating a workspace"
+    elif name in IOC_INPUTS:
+        assert control["visible"] == f"[{IOC_ON}]", f"{name}: must be visible only with IOC Enrichment"
+        reference = f"if({IOC_ON}, {reference}, {IOC_INPUTS[name]})"
     else:
         assert control.get("visible", True) is True, f"{name}: input must be visible"
     assert output == f"[{reference}]", f"{name}: output binding differs"
