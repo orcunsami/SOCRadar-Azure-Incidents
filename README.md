@@ -378,20 +378,20 @@ environments that deploy the pieces separately -- see [below](#deploying-playboo
 
 ## What the alarm table keeps
 
-`SOCRadar_Alarms_CL` stores the API fields used by the integration. Very large rows are reduced to fit the DCR request limit; `AlarmText` and `ContentTruncated` show when that happens. Which fields the API returns depends on SOCRadar permissions. Limit workspace access accordingly.
+`SOCRadar_Alarms_CL` stores every field that the SOCRadar API returns, unless the alarm exceeds the size limits below. Which fields the API returns depends on SOCRadar permissions. Limit workspace access accordingly.
 
 | Column | Holds |
 |---|---|
-| `AlarmPayload` | The API object without `alarm_text`; large rows keep rule fields and a truncated payload |
-| `Content` | The original `content`, shortened only when the row exceeds the DCR request limit |
-| `AlarmDetails` | Non-text fields from the API object; oversized rows may retain only the alarm-rule fields |
-| `AlarmText` | The original `alarm_text`, shortened only when the row exceeds the DCR request limit |
+| `AlarmPayload` | The API object without `alarm_text`; alarms above about 1 MB keep only part of it |
+| `Content` | The original `content`, shortened when a size limit below applies |
+| `AlarmDetails` | Non-text fields from the API object; alarms above about 1 MB may keep only some of them |
+| `AlarmText` | The original `alarm_text`, shortened when a size limit below applies |
 | `ContentRemovedKeys` | Empty for new rows. Kept for existing workspace schemas and historical rows |
 | `ContentTruncated` | Flags original text or JSON values above the 64,000-character warning threshold |
 
 Text that looks like a date inside a dynamic column (`Content`, `AlarmDetails`, `AlarmPayload`)
 comes back in ISO 8601 form, for example `2026-12-22T10:00:00.0000000Z`.
-Rows are measured before POST and reduced when needed; large alarms keep their rule fields and set `ContentTruncated=true`.
+An alarm row above 1,000,000 bytes is shortened before it is sent. The alarm is still written with `ContentTruncated=true`, but some incident details can be missing; open the alarm in SOCRadar for the full data. Azure also clips any single text value above 262,144 bytes.
 Alarms imported before an upgrade have empty `Content` and `AlarmDetails`.
 If your query used `AlarmPayload.alarm_text`, use `AlarmText` instead.
 
