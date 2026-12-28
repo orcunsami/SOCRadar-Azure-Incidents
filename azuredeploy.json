@@ -3025,6 +3025,20 @@
                                                                             "Succeeded"
                                                                         ]
                                                                     }
+                                                                },
+                                                                "Flag_Alarm_Write_Failed": {
+                                                                    "type": "SetVariable",
+                                                                    "inputs": {
+                                                                        "name": "alarm_write_failed",
+                                                                        "value": true
+                                                                    },
+                                                                    "runAfter": {
+                                                                        "Write_Seen_Marker": [
+                                                                            "Failed",
+                                                                            "TimedOut",
+                                                                            "Skipped"
+                                                                        ]
+                                                                    }
                                                                 }
                                                             },
                                                             "else": {
@@ -3102,7 +3116,7 @@
                                 }
                             },
                             "runAfter": {
-                                "Initialize_Marker_Read_Failed": [
+                                "Initialize_Alarm_Write_Failed": [
                                     "Succeeded"
                                 ]
                             }
@@ -3569,11 +3583,11 @@
                                         "body": {
                                             "PartitionKey": "@{parameters('CompanyId')}",
                                             "RowKey": "import",
-                                            "LastRunUtc": "@{if(equals(variables('capped'), true), if(empty(body('Read_Checkpoint')?['LastRunUtc']), addMinutes(outputs('Capture_Run_Start'), mul(-1, outputs('Determine_Lookback'))), if(less(ticks(addMinutes(outputs('Capture_Run_Start'), mul(-1, outputs('Determine_Lookback')))), ticks(body('Read_Checkpoint')?['LastRunUtc'])), addMinutes(outputs('Capture_Run_Start'), mul(-1, outputs('Determine_Lookback'))), body('Read_Checkpoint')?['LastRunUtc'])), outputs('Capture_Run_Start'))}",
+                                            "LastRunUtc": "@{if(or(variables('capped'), variables('alarm_write_failed')), if(empty(body('Read_Checkpoint')?['LastRunUtc']), addMinutes(outputs('Capture_Run_Start'), mul(-1, outputs('Determine_Lookback'))), if(less(ticks(addMinutes(outputs('Capture_Run_Start'), mul(-1, outputs('Determine_Lookback')))), ticks(body('Read_Checkpoint')?['LastRunUtc'])), addMinutes(outputs('Capture_Run_Start'), mul(-1, outputs('Determine_Lookback'))), body('Read_Checkpoint')?['LastRunUtc'])), outputs('Capture_Run_Start'))}",
                                             "LookbackMinutesUsed": "@{outputs('Determine_Lookback')}",
                                             "PagesRead": "@{variables('pages_read')}",
                                             "NewAlarmsIngested": "@{variables('new_alarms')}",
-                                            "Capped": "@variables('capped')"
+                                            "Capped": "@or(variables('capped'), variables('alarm_write_failed'))"
                                         },
                                         "retryPolicy": {
                                             "type": "exponential",
@@ -3596,6 +3610,42 @@
                                             "Failed"
                                         ]
                                     }
+                                },
+                                "Fail_Alarm_Write_Failed": {
+                                    "type": "If",
+                                    "expression": {
+                                        "and": [
+                                            {
+                                                "equals": [
+                                                    "@variables('alarm_write_failed')",
+                                                    true
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    "actions": {
+                                        "Terminate_Alarm_Write_Failed": {
+                                            "type": "Terminate",
+                                            "inputs": {
+                                                "runStatus": "Failed",
+                                                "runError": {
+                                                    "code": "AlarmWriteFailed",
+                                                    "message": "At least one alarm row could not be written. The checkpoint was held so the next run retries it. Open Ingest_Alarm_Row in For_Each_Alarm_AlertBacked to see what failed."
+                                                }
+                                            },
+                                            "runAfter": {}
+                                        }
+                                    },
+                                    "else": {
+                                        "actions": {}
+                                    },
+                                    "runAfter": {
+                                        "Write_Checkpoint": [
+                                            "Succeeded",
+                                            "Failed",
+                                            "TimedOut"
+                                        ]
+                                    }
                                 }
                             },
                             "else": {
@@ -3606,7 +3656,7 @@
                                             "runStatus": "Failed",
                                             "runError": {
                                                 "code": "ImportIncomplete",
-                                                "message": "@concat('SOCRadar alarm import read ', string(variables('pages_read')), ' of ', string(variables('total_pages')), ' page(s)', if(equals(variables('marker_read_failed'), true), '; a seen-marker read in For_Each_Alarm_AlertBacked returned neither 200 nor 404, so the checkpoint was held', ''), if(equals(variables('checkpoint_read_failed'), true), '; Read_Checkpoint returned neither 200 nor 404, so the checkpoint was held and the window was not advanced', ''), if(equals(variables('incidents_truncated'), true), '; the existing-incident query in Pagination_Loop_Incidents stopped before its last page, so the deduplication list was incomplete and the checkpoint was held', ''), '. Open ', if(equals(variables('checkpoint_read_failed'), true), 'Read_Checkpoint', if(equals(variables('incidents_truncated'), true), 'Pagination_Loop_Incidents', if(equals(variables('marker_read_failed'), true), 'For_Each_Alarm_AlertBacked', 'Pagination_Loop'))), ' in this run to see what failed.')"
+                                                "message": "@concat('SOCRadar alarm import read ', string(variables('pages_read')), ' of ', string(variables('total_pages')), ' page(s)', if(equals(variables('alarm_write_failed'), true), '; at least one alarm row could not be written, so the checkpoint was held for retry; open Ingest_Alarm_Row in For_Each_Alarm_AlertBacked', ''), if(equals(variables('marker_read_failed'), true), '; a seen-marker read in For_Each_Alarm_AlertBacked returned neither 200 nor 404, so the checkpoint was held', ''), if(equals(variables('checkpoint_read_failed'), true), '; Read_Checkpoint returned neither 200 nor 404, so the checkpoint was held and the window was not advanced', ''), if(equals(variables('incidents_truncated'), true), '; the existing-incident query in Pagination_Loop_Incidents stopped before its last page, so the deduplication list was incomplete and the checkpoint was held', ''), '. Open ', if(equals(variables('checkpoint_read_failed'), true), 'Read_Checkpoint', if(equals(variables('incidents_truncated'), true), 'Pagination_Loop_Incidents', if(equals(variables('alarm_write_failed'), true), 'Ingest_Alarm_Row', if(equals(variables('marker_read_failed'), true), 'For_Each_Alarm_AlertBacked', 'Pagination_Loop')))), ' in this run to see what failed.')"
                                             }
                                         },
                                         "runAfter": {}
@@ -3724,6 +3774,23 @@
                                     "Succeeded",
                                     "Failed",
                                     "TimedOut"
+                                ]
+                            }
+                        },
+                        "Initialize_Alarm_Write_Failed": {
+                            "type": "InitializeVariable",
+                            "inputs": {
+                                "variables": [
+                                    {
+                                        "name": "alarm_write_failed",
+                                        "type": "boolean",
+                                        "value": false
+                                    }
+                                ]
+                            },
+                            "runAfter": {
+                                "Initialize_Marker_Read_Failed": [
+                                    "Succeeded"
                                 ]
                             }
                         }

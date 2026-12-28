@@ -205,8 +205,8 @@ for path in (ROOT, IMPORT):
             check("addMinutes(outputs('Capture_Run_Start'), mul(-1, outputs('Determine_Lookback')))" in last_run
                   and "empty(body('Read_Checkpoint')?['LastRunUtc'])" in last_run,
                   f"{rel(path)}: a capped run does not preserve an empty checkpoint window start")
-            check(body.get("Capped") == "@variables('capped')",
-                  f"{rel(path)}: Capped is string-interpolated instead of stored as a boolean")
+            check(body.get("Capped") == "@or(variables('capped'), variables('alarm_write_failed'))",
+                  f"{rel(path)}: Capped must store the boolean capped-or-alarm-write-failed value")
 
         _, start = find(actions, "Capture_Run_Start")
         check(start is not None and "utcNow()" in json.dumps(start.get("inputs")),

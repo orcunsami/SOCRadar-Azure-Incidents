@@ -444,6 +444,7 @@ with the time the run *started*:
 - A completed run writes the row after every page is read. A capped run records its window start
   and a boolean `Capped` value; follow-up runs continue from that start and may look back beyond
   365 days until they complete.
+- If any AlertBacked alarm row or an earlier step for that alarm fails, the checkpoint records the window start and the run fails so the next run retries it. A Direct incident remains if its temporary DCR write fails; its table row is not retried.
 - On a fresh deployment the first write can fail while the role assignment propagates. That is
   recorded in the run history and is not fatal: the window stays on the fallback and the next
   run writes the row.

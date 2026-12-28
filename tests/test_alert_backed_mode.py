@@ -1002,9 +1002,10 @@ for path, template in ((ROOT, root), (IMPORT, import_pb)):
               f"{label}: the alert-backed ingest must leave an AlarmIngested audit row")
 
     # Run-scoped variables and the checkpoint hold.
-    for var_action in ("Initialize_New_Alarms", "Initialize_Capped", "Initialize_Marker_Read_Failed"):
+    for var_action in ("Initialize_New_Alarms", "Initialize_Capped", "Initialize_Marker_Read_Failed",
+                       "Initialize_Alarm_Write_Failed"):
         check(var_action in definition["actions"], f"{label}: missing {var_action}")
-    check(definition["actions"]["Pagination_Loop"].get("runAfter") == {"Initialize_Marker_Read_Failed": ["Succeeded"]},
+    check(definition["actions"]["Pagination_Loop"].get("runAfter") == {"Initialize_Alarm_Write_Failed": ["Succeeded"]},
           f"{label}: Pagination_Loop must wait for the new variables")
     _, verify = by_name(actions, "Verify_Import_Complete")
     check("marker_read_failed" in json.dumps(verify["expression"]),
@@ -1014,7 +1015,7 @@ for path, template in ((ROOT, root), (IMPORT, import_pb)):
     check("variables('capped')" in last and "body('Read_Checkpoint')?['LastRunUtc']" in last
           and "outputs('Capture_Run_Start')" in last,
           f"{label}: a capped run must retain its earliest window start")
-    check(ckpt["inputs"]["body"].get("Capped") == "@variables('capped')"
+    check(ckpt["inputs"]["body"].get("Capped") == "@or(variables('capped'), variables('alarm_write_failed'))"
           and ckpt["inputs"]["body"].get("NewAlarmsIngested") == "@{variables('new_alarms')}",
           f"{label}: the checkpoint row must record the cap state")
 

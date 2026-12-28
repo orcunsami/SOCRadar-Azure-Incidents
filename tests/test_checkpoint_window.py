@@ -19,7 +19,7 @@ def actions_of(path):
     return resource["properties"]["definition"]["actions"]
 
 
-def evaluate(text, now, checkpoint, params, capped=False, capture=None, lookback=None):
+def evaluate(text, now, checkpoint, params, capped=False, capture=None, lookback=None, write_failed=False):
     text = text.strip()
     interpolated = text.startswith("@{") and text.endswith("}")
     if interpolated:
@@ -92,7 +92,7 @@ def evaluate(text, now, checkpoint, params, capped=False, capture=None, lookback
         if name == "parameters":
             return params[args[0]]
         if name == "variables":
-            return capped if args[0] == "capped" else None
+            return capped if args[0] == "capped" else write_failed if args[0] == "alarm_write_failed" else None
         if name == "outputs":
             return {"Capture_Run_Start": capture, "Determine_Lookback": lookback}[args[0]]
         if name == "utcNow":

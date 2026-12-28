@@ -132,6 +132,12 @@ jobs:
       - name: The checkpoint-window test catches every reported regression
         run: python3 tests/mutate_checkpoint_window.py
 
+      - name: Failed alarm writes hold the checkpoint and fail the run
+        run: python3 tests/test_alarm_write_failure.py
+
+      - name: The alarm write failure test catches every reported regression
+        run: python3 tests/mutate_alarm_write_failure.py
+
       - name: Import supports a daily hour and keeps the default minute schedule
         run: python3 tests/test_import_daily_hour.py
 
