@@ -201,6 +201,9 @@ for path in (ROOT, IMPORT):
             check("Capture_Run_Start" in json.dumps(body.get("LastRunUtc")),
                   f"{rel(path)}: the checkpoint stores something other than the run start time "
                   f"({body.get('LastRunUtc')})")
+            last_run = json.dumps(body.get("LastRunUtc"))
+            check("addMinutes(outputs('Capture_Run_Start'), mul(-1, outputs('Determine_Lookback')))" in last_run,
+                  f"{rel(path)}: a capped first run does not preserve its original window start")
 
         _, start = find(actions, "Capture_Run_Start")
         check(start is not None and "utcNow()" in json.dumps(start.get("inputs")),
@@ -269,6 +272,11 @@ for path in (ROOT, IMPORT):
         check("10080" in expression, f"{rel(path)}: Determine_Lookback lost its upper clamp")
         check("InitialLookbackMinutes" in expression,
               f"{rel(path)}: Determine_Lookback has no fallback for a missing checkpoint")
+        epoch = find(actions, "Calculate_Epoch_Start")[1]
+        epoch_expr = epoch["inputs"] if epoch else ""
+        check("body('Read_Checkpoint')?['Capped']" in epoch_expr
+              and "body('Read_Checkpoint')?['LastRunUtc']" in epoch_expr,
+              f"{rel(path)}: a capped import does not resume from its stored window start")
 
         # The table has to exist before the workflow runs, so the workflow depends on it.
         check("checkpointTableName" in json.dumps(resource.get("dependsOn", [])),

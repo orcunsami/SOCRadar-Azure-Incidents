@@ -89,6 +89,8 @@ def evaluate(expression, now, checkpoint, params):
         if kind == "num":
             return lambda: int(val)
         assert kind == "name", (kind, val)
+        if val in ("true", "false"):
+            return lambda: val == "true"
         take()  # (
         args = []
         if peek() != ("op", ")"):
@@ -128,6 +130,8 @@ def evaluate(expression, now, checkpoint, params):
             "concat": lambda *xs: "".join(str(x) for x in xs),
             "formatDateTime": fmt,
             "and": lambda *xs: all(xs),
+            "not": lambda x: not x,
+            "equals": lambda x, y: x == y,
             "greaterOrEquals": lambda x, y: x >= y,
             "less": lambda x, y: x < y,
         }
@@ -204,6 +208,7 @@ for path in FILES:
     binding = workflow["properties"]["parameters"]["InitialLookbackMinutes"]["value"]
     initial_cases = (
         ("Off", None, 600, 600), ("8", None, 600, 1515),
+        ("9", None, 600, 1515),
         ("8", None, 2100, 2100), ("12", None, 10080, 10080),
         ("Keep", {}, 600, 600), ("Keep", {"frequency": "Day"}, 600, 1515),
     )
@@ -220,6 +225,8 @@ for path in FILES:
 
     check("less(ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow())), ticks(concat(" in expression,
           f"{rel(path)}: the once-a-day guard reads the checkpoint without a fallback")
+    check("not(equals(body('Read_Checkpoint')?['Capped'], true))" in expression,
+          f"{rel(path)}: a still-capped import can trigger the daily 7200-minute expansion")
     gate = None
     for resource in template["resources"]:
         if is_import_app(resource):
@@ -232,6 +239,12 @@ for path in FILES:
     for label, now, last, expected in CASES_SLOW:
         got = evaluate(expression, now, {"LastRunUtc": last} if last else {}, SLOW)
         check(got == expected, f"{rel(path)}: {label}: expected {expected}, got {got}")
+
+    capped_stamp = stamp(day(9, 0, back=1) - timedelta(minutes=1515))
+    capped_minutes = evaluate(expression, day(9, 0), {"LastRunUtc": capped_stamp, "Capped": True},
+                              {"InitialLookbackMinutes": 1515, "PollingIntervalMinutes": 5})
+    check(capped_minutes == 2970,
+          f"{rel(path)}: a still-capped daily import must keep the elapsed window (expected 2970, got {capped_minutes})")
 
     names = " ".join(template.get("parameters", {})).lower()
     check("rescan" not in names, f"{rel(path)}: a parameter exposes the rescan")
