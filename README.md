@@ -378,20 +378,20 @@ environments that deploy the pieces separately -- see [below](#deploying-playboo
 
 ## What the alarm table keeps
 
-`SOCRadar_Alarms_CL` stores every field that the SOCRadar API returns. Which fields the API returns depends on permissions set in SOCRadar. Limit access to the workspace accordingly.
+`SOCRadar_Alarms_CL` stores the API fields used by the integration. Very large rows are reduced to fit the DCR request limit; `AlarmText` and `ContentTruncated` show when that happens. Which fields the API returns depends on SOCRadar permissions. Limit workspace access accordingly.
 
 | Column | Holds |
 |---|---|
-| `AlarmPayload` | The API object without `alarm_text`; `content` is also exposed in `Content` |
-| `Content` | The original `content` value |
-| `AlarmDetails` | The API object without `alarm_text` and `content`, including history, notes, response, assignees, and related entities and assets |
-| `AlarmText` | The original `alarm_text` value |
+| `AlarmPayload` | The API object without `alarm_text`; large rows keep rule fields and a truncated payload |
+| `Content` | The original `content`, shortened only when the row exceeds the DCR request limit |
+| `AlarmDetails` | Non-text fields from the API object; oversized rows may retain only the alarm-rule fields |
+| `AlarmText` | The original `alarm_text`, shortened only when the row exceeds the DCR request limit |
 | `ContentRemovedKeys` | Empty for new rows. Kept for existing workspace schemas and historical rows |
 | `ContentTruncated` | Flags original text or JSON values above the 64,000-character warning threshold |
 
 Text that looks like a date inside a dynamic column (`Content`, `AlarmDetails`, `AlarmPayload`)
 comes back in ISO 8601 form, for example `2026-12-22T10:00:00.0000000Z`.
-The 64,000-character warning threshold is conservative. Live synthetic rows stored strings up to 262,144 bytes; longer strings were clipped to that size and had `ContentTruncated=true`. Requests above 1,048,576 bytes returned HTTP 413 and wrote no row.
+Rows are measured before POST and reduced when needed; large alarms keep their rule fields and set `ContentTruncated=true`.
 Alarms imported before an upgrade have empty `Content` and `AlarmDetails`.
 If your query used `AlarmPayload.alarm_text`, use `AlarmText` instead.
 
@@ -442,8 +442,7 @@ with the time the run *started*:
   5 days, reads at least 7200 minutes. If that run is capped, its window stays in place and the
   completed scan is not repeated that day. Nothing exposes this as a parameter.
 - A completed run writes the row after every page is read. A capped run records its window start
-  and a boolean `Capped` value; follow-up runs continue from that start and may look back beyond
-  365 days until they complete.
+  and a boolean `Capped` value; follow-up runs continue from that start, with the lookback capped at 525,600 minutes (365 days).
 - If any AlertBacked alarm row or an earlier step for that alarm fails, the checkpoint records the window start and the run fails so the next run retries it. A Direct incident remains if its temporary DCR write fails; its table row is not retried.
 - On a fresh deployment the first write can fail while the role assignment propagates. That is
   recorded in the run history and is not fatal: the window stays on the fallback and the next

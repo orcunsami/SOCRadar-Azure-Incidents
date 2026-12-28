@@ -951,8 +951,10 @@ for path, template in ((ROOT, root), (IMPORT, import_pb)):
         IOC_COLUMNS = ["IoCIp1", "IoCDomain1", "IoCUrl1"]
         _, ingest = by_name(actions, "Ingest_Alarm_Row")
         _, direct_ingest = by_name(actions, "Ingest_To_Custom_Table")
-        ingest_cols = list(ingest["inputs"]["body"][0].keys()) if ingest else []
-        direct_cols = list(direct_ingest["inputs"]["body"][0].keys()) if direct_ingest else []
+        _, alert_row = by_name(actions, "Compose_Alert_Alarm_Row")
+        _, direct_row = by_name(actions, "Compose_Direct_Alarm_Row")
+        ingest_cols = list(alert_row["inputs"].keys()) if alert_row else []
+        direct_cols = list(direct_row["inputs"].keys()) if direct_row else []
         # AlertBacked writes every Direct-mode column plus the first IP/domain/URL IoC (its own
         # entity mappings, since the alert-backed path cannot run Direct's bookmark-based
         # enrichment). One per type, not three: a live deploy measured the real entityMappings
@@ -963,12 +965,13 @@ for path, template in ((ROOT, root), (IMPORT, import_pb)):
               f"{label}: Ingest_Alarm_Row must write every Direct-mode column plus exactly the 3 IoC columns")
         for i, col in enumerate(("ips", "domains", "urls")):
             name = IOC_COLUMNS[i]
-            check(ingest and ingest["inputs"]["body"][0].get(name)
+            check(alert_row and alert_row["inputs"].get(name)
                   == f"@{{coalesce(outputs('Parse_AlertBacked_IoC_Arrays')?['{col}']?[0], '')}}",
                   f"{label}: {name} must read Parse_AlertBacked_IoC_Arrays['{col}'][0], defaulting to ''")
         _, parse = by_name(actions, "Parse_AlertBacked_IoC_Arrays")
-        check(parse and ingest and ingest["runAfter"] == {"Parse_AlertBacked_IoC_Arrays": ["Succeeded"]},
-              f"{label}: Ingest_Alarm_Row must run after Parse_AlertBacked_IoC_Arrays")
+        check(parse and ingest and ingest["runAfter"] == {"Compose_Alert_Alarm_Row_30k": ["Succeeded"]}
+              and alert_row and alert_row["runAfter"] == {"Parse_AlertBacked_IoC_Arrays": ["Succeeded"]},
+              f"{label}: AlertBacked row composition must use parsed IoCs before Ingest_Alarm_Row")
         _, run_regex = by_name(actions, "Run_AlertBacked_IoC_Regex_Query")
         check(parse and run_regex and set(parse["runAfter"].get("Run_AlertBacked_IoC_Regex_Query", []))
               == {"Succeeded", "Failed", "TimedOut"},
@@ -976,8 +979,9 @@ for path, template in ((ROOT, root), (IMPORT, import_pb)):
               "(enrichment failures must never block ingestion)")
         check(run_regex and "retryPolicy" in run_regex["inputs"],
               f"{label}: Run_AlertBacked_IoC_Regex_Query must declare its retryPolicy inside inputs")
-        check(ingest and f"items('{LOOP}')" in json.dumps(ingest["inputs"]) and "items('For_Each_Alarm')" not in json.dumps(ingest["inputs"]),
-              f"{label}: Ingest_Alarm_Row must read its own loop item")
+        check(ingest and alert_row and f"items('{LOOP}')" in json.dumps(alert_row["inputs"])
+              and "items('For_Each_Alarm')" not in json.dumps(alert_row["inputs"]),
+              f"{label}: AlertBacked row composition must read its own loop item")
         _, write = by_name(actions, "Write_Seen_Marker")
         check(write and write["inputs"]["method"] == "PUT" and write["runAfter"] == {"Ingest_Alarm_Row": ["Succeeded"]}
               and write["inputs"]["body"]["RowKey"].startswith("alarm-"),

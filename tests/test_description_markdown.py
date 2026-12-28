@@ -91,12 +91,14 @@ def validate(acts):
     budget = output("Direct_Description_Budget")
     assert "'Severity: '" in acts["Direct_Description_Body"]["inputs"]
     assert "'Severity: '" in acts["Direct_Description_Header"]["inputs"]
-    assert f"lessOrEquals({upper(f'concat({output('Direct_Description_Body')}, {link})')}, 5000)" in acts["Direct_Description_Header"]["inputs"]
+    body_and_link = upper(f"concat({output('Direct_Description_Body')}, {link})")
+    assert f"lessOrEquals({body_and_link}, 5000)" in acts["Direct_Description_Header"]["inputs"]
     note = (f"items('For_Each_Alarm')?['alarm_id'], if(parameters('EnableAlarmsTable'), concat({LF}, {LF}, "
             f"'Full alarm data is in Log Analytics:  ', {LF}, 'SOCRadar_Alarms_CL | where tolong(AlarmId) == ', "
             "items('For_Each_Alarm')?['alarm_id']), ''))")
     assert acts["Direct_Description_Link"]["inputs"].endswith(note), "the Log Analytics note ends the description"
-    assert acts["Direct_Description_Budget"]["inputs"] == f"@max(0, sub(5000, {upper(f'concat({header}, {link})')}))"
+    header_and_link = upper(f"concat({header}, {link})")
+    assert acts["Direct_Description_Budget"]["inputs"] == f"@max(0, sub(5000, {header_and_link}))"
     content_budget = output("Direct_Content_Budget")
     candidate = output("Direct_Content_Candidate")
     capped = output("Direct_Content_Capped")

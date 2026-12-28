@@ -344,7 +344,7 @@ def m_ioc_enrichment_hard_fail(t):
 
 def m_ioc_column_wrong_index(t):
     actions = workflow(t, "import")["properties"]["definition"]["actions"]
-    find(actions, "Ingest_Alarm_Row")["inputs"]["body"][0]["IoCIp1"] = (
+    find(actions, "Compose_Alert_Alarm_Row")["inputs"]["IoCIp1"] = (
         "@{coalesce(outputs('Parse_AlertBacked_IoC_Arrays')?['ips']?[1], '')}")
 
 

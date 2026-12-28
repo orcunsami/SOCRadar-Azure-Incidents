@@ -138,6 +138,12 @@ jobs:
       - name: The alarm write failure test catches every reported regression
         run: python3 tests/mutate_alarm_write_failure.py
 
+      - name: Alarm DCR rows stay under the request limit without losing text or rule fields
+        run: python3 tests/test_alarm_row_size.py
+
+      - name: The alarm row size test catches every reported regression
+        run: python3 tests/mutate_alarm_row_size.py
+
       - name: Import supports a daily hour and keeps the default minute schedule
         run: python3 tests/test_import_daily_hour.py
 

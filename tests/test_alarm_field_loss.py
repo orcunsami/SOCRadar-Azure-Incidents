@@ -101,9 +101,27 @@ for rel in (ROOT, IMPORT):
     import_workflow = resource(template, "/workflows", "ImportPlaybookName" if rel == ROOT else "PlaybookName")
     found = dict(actions(import_workflow["properties"]["definition"]))
     for action, loop in (("Ingest_To_Custom_Table", "For_Each_Alarm"), ("Ingest_Alarm_Row", "For_Each_Alarm_AlertBacked")):
-        row = found[action]["inputs"]["body"][0]
-        check(row.get("AlarmPayload") == f"@items('{loop}')", f"{rel}: {action} must send the full API object")
-        check(row.get("AlarmText") == f"@items('{loop}')?['alarm_text']", f"{rel}: {action} must send alarm_text verbatim")
+        prefix = "Compose_Alert" if action == "Ingest_Alarm_Row" else "Compose_Direct"
+        row = found[f"{prefix}_Alarm_Row"]["inputs"]
+        check(row.get("AlarmPayload") == f"@removeProperty(items('{loop}'), 'alarm_text')", f"{rel}: {action} payload omits duplicate alarm_text")
+        check(row.get("AlarmText") == f"@items('{loop}')?['alarm_text']", f"{rel}: {action} keeps alarm_text verbatim in AlarmText")
+        expected = {
+            "TimeGenerated": "@{utcNow()}", "AlarmId": f"@{{string(items('{loop}')?['alarm_id'])}}",
+            "CompanyId": "@{parameters('CompanyId')}",
+            "AlarmMainType": f"@{{coalesce(items('{loop}')?['alarm_type_details']?['alarm_main_type'], 'Unknown')}}",
+            "AlarmSubType": f"@{{coalesce(items('{loop}')?['alarm_type_details']?['alarm_sub_type'], 'Unknown')}}",
+            "Severity": f"@{{coalesce(items('{loop}')?['alarm_risk_level'], 'MEDIUM')}}",
+            "Status": f"@{{coalesce(items('{loop}')?['status'], 'OPEN')}}",
+            "Title": f"@{{coalesce(items('{loop}')?['alarm_type_details']?['alarm_generic_title'], 'SOCRadar Alarm')}}",
+            "AlarmText": f"@items('{loop}')?['alarm_text']", "AlarmDate": f"@{{items('{loop}')?['date']}}",
+            "AlarmPayload": f"@removeProperty(items('{loop}'), 'alarm_text')",
+        }
+        if action == "Ingest_Alarm_Row":
+            expected.update({"IoCIp1": "@{coalesce(outputs('Parse_AlertBacked_IoC_Arrays')?['ips']?[0], '')}",
+                             "IoCDomain1": "@{coalesce(outputs('Parse_AlertBacked_IoC_Arrays')?['domains']?[0], '')}",
+                             "IoCUrl1": "@{coalesce(outputs('Parse_AlertBacked_IoC_Arrays')?['urls']?[0], '')}"})
+        check(row == expected, f"{rel}: {action} preserves every original row field except duplicate AlarmPayload.alarm_text")
+        check(found[action]["inputs"]["body"].startswith("@createArray(if("), f"{rel}: {action} sends a bounded single-row array")
     for action, loop in (("Log_Enrichment_Failure", "For_Each_Alarm"), ("Log_Audit_Event", "For_Each_Alarm"),
                          ("Log_Alarm_Ingested_Event", "For_Each_Alarm_AlertBacked")):
         row = found[action]["inputs"]["body"][0]
