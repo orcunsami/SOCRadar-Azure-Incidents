@@ -844,10 +844,10 @@
                         },
                         "Pagination_Loop": {
                             "type": "Until",
-                            "expression": "@greater(variables('page'), variables('total_pages'))",
+                            "expression": "@or(greater(variables('page'), variables('total_pages')), variables('capped'))",
                             "limit": {
                                 "count": 200,
-                                "timeout": "PT30M"
+                                "timeout": "PT4H"
                             },
                             "actions": {
                                 "Get_SOCRadar_Page": {
@@ -2937,15 +2937,39 @@
                             "expression": {
                                 "and": [
                                     {
-                                        "greater": [
-                                            "@variables('page')",
-                                            "@variables('total_pages')"
-                                        ]
-                                    },
-                                    {
-                                        "greaterOrEquals": [
-                                            "@variables('pages_read')",
-                                            "@variables('total_pages')"
+                                        "or": [
+                                            {
+                                                "and": [
+                                                    {
+                                                        "greater": [
+                                                            "@variables('page')",
+                                                            "@variables('total_pages')"
+                                                        ]
+                                                    },
+                                                    {
+                                                        "greaterOrEquals": [
+                                                            "@variables('pages_read')",
+                                                            "@variables('total_pages')"
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "and": [
+                                                    {
+                                                        "equals": [
+                                                            "@variables('capped')",
+                                                            true
+                                                        ]
+                                                    },
+                                                    {
+                                                        "equals": [
+                                                            "@variables('pages_read')",
+                                                            "@sub(variables('page'), 1)"
+                                                        ]
+                                                    }
+                                                ]
+                                            }
                                         ]
                                     },
                                     {
@@ -2971,7 +2995,7 @@
                             "actions": {
                                 "Import_Complete": {
                                     "type": "Compose",
-                                    "inputs": "@concat('read all ', string(variables('total_pages')), ' page(s) of SOCRadar alarms')",
+                                    "inputs": "@if(variables('capped'), concat('stopped after ', string(variables('pages_read')), ' page(s) at the per-run alarm cap'), concat('read all ', string(variables('total_pages')), ' page(s) of SOCRadar alarms'))",
                                     "runAfter": {}
                                 },
                                 "Write_Checkpoint": {

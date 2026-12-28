@@ -129,6 +129,16 @@ jobs:
       - name: Capped checkpoint windows preserve the daily scan and strict value types
         run: python3 tests/test_checkpoint_window.py
 
+      - name: Capped imports stop paging early and hold their checkpoint
+        run: |
+          ulimit -v 1500000
+          python3 tests/test_capped_pagination.py
+
+      - name: Capped pagination checks catch every reported regression
+        run: |
+          ulimit -v 1500000
+          python3 tests/mutate_capped_pagination.py
+
       - name: The checkpoint-window test catches every reported regression
         run: python3 tests/mutate_checkpoint_window.py
 

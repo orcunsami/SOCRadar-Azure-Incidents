@@ -443,6 +443,7 @@ with the time the run *started*:
   completed scan is not repeated that day. Nothing exposes this as a parameter.
 - A completed run writes the row after every page is read. A capped run records its window start
   and a boolean `Capped` value; follow-up runs continue from that start, with the lookback capped at 525,600 minutes (365 days).
+- A wide scan can keep Import busy for several minutes. Runs do not overlap (`SingleInstance`), so alarms arriving during a run wait for the next run. At the 16-alarm cap, the run stops paging and the next run resumes the same window. On 28 Dec 2026, a 100-alarm page took about 3 minutes; capped runs writing 16 alarms took 4m11s–5m40s.
 - If any AlertBacked alarm row or an earlier step for that alarm fails, the checkpoint records the window start and the run fails so the next run retries it. A Direct incident remains if its temporary DCR write fails; its table row is not retried.
 - On a fresh deployment the first write can fail while the role assignment propagates. That is
   recorded in the run history and is not fatal: the window stays on the fallback and the next
