@@ -539,7 +539,7 @@
                         },
                         "Determine_Lookback": {
                             "type": "Compose",
-                            "inputs": "@if(empty(coalesce(body('Read_Checkpoint')?['LastRunUtc'], '')), parameters('InitialLookbackMinutes'), min(max(add(div(sub(ticks(utcNow()), ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow()))), 600000000), 15), max(mul(parameters('PollingIntervalMinutes'), 6), 60), if(and(not(equals(body('Read_Checkpoint')?['Capped'], true)), greaterOrEquals(ticks(utcNow()), ticks(concat(formatDateTime(utcNow(), 'yyyy-MM-dd'), 'T09:00:00Z'))), less(ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow())), ticks(concat(formatDateTime(utcNow(), 'yyyy-MM-dd'), 'T09:00:00Z')))), 7200, 0)), 10080))",
+                            "inputs": "@if(empty(coalesce(body('Read_Checkpoint')?['LastRunUtc'], '')), parameters('InitialLookbackMinutes'), if(equals(toLower(string(coalesce(body('Read_Checkpoint')?['Capped'], 'false'))), 'true'), max(max(add(div(sub(ticks(utcNow()), ticks(body('Read_Checkpoint')?['LastRunUtc'])), 600000000), 15), max(mul(parameters('PollingIntervalMinutes'), 6), 60)), if(and(and(greaterOrEquals(ticks(utcNow()), ticks(concat(formatDateTime(utcNow(), 'yyyy-MM-dd'), 'T09:00:00Z'))), less(ticks(if(empty(body('Read_Checkpoint')?['LastRunUtc']), utcNow(), body('Read_Checkpoint')?['LastRunUtc'])), ticks(concat(formatDateTime(utcNow(), 'yyyy-MM-dd'), 'T09:00:00Z'))), greater(ticks(if(empty(body('Read_Checkpoint')?['LastRunUtc']), utcNow(), body('Read_Checkpoint')?['LastRunUtc'])), ticks(addMinutes(utcNow(), -7200)))), less(max(add(div(sub(ticks(utcNow()), ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow()))), 600000000), 15), max(mul(parameters('PollingIntervalMinutes'), 6), 60)), 7200)), 7200, 0)), min(max(max(add(div(sub(ticks(utcNow()), ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow()))), 600000000), 15), max(mul(parameters('PollingIntervalMinutes'), 6), 60)), if(and(and(greaterOrEquals(ticks(utcNow()), ticks(concat(formatDateTime(utcNow(), 'yyyy-MM-dd'), 'T09:00:00Z'))), less(ticks(if(empty(body('Read_Checkpoint')?['LastRunUtc']), utcNow(), body('Read_Checkpoint')?['LastRunUtc'])), ticks(concat(formatDateTime(utcNow(), 'yyyy-MM-dd'), 'T09:00:00Z'))), greater(ticks(if(empty(body('Read_Checkpoint')?['LastRunUtc']), utcNow(), body('Read_Checkpoint')?['LastRunUtc'])), ticks(addMinutes(utcNow(), -7200)))), less(max(add(div(sub(ticks(utcNow()), ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow()))), 600000000), 15), max(mul(parameters('PollingIntervalMinutes'), 6), 60)), 7200)), 7200, 0)), 10080)))",
                             "runAfter": {
                                 "Check_Checkpoint_Read": [
                                     "Succeeded"
@@ -548,7 +548,7 @@
                         },
                         "Calculate_Epoch_Start": {
                             "type": "Compose",
-                            "inputs": "@if(and(equals(body('Read_Checkpoint')?['Capped'], true), not(empty(body('Read_Checkpoint')?['LastRunUtc']))), div(sub(ticks(body('Read_Checkpoint')?['LastRunUtc']), 621355968000000000), 10000000), div(sub(ticks(addMinutes(utcNow(), mul(-1, outputs('Determine_Lookback')))), 621355968000000000), 10000000))",
+                            "inputs": "@div(sub(ticks(addMinutes(utcNow(), mul(-1, outputs('Determine_Lookback')))), 621355968000000000), 10000000)",
                             "runAfter": {
                                 "Determine_Lookback": [
                                     "Succeeded"
@@ -2804,11 +2804,11 @@
                                         "body": {
                                             "PartitionKey": "@{parameters('CompanyId')}",
                                             "RowKey": "import",
-                                            "LastRunUtc": "@{if(equals(variables('capped'), true), coalesce(body('Read_Checkpoint')?['LastRunUtc'], addMinutes(outputs('Capture_Run_Start'), mul(-1, outputs('Determine_Lookback')))), outputs('Capture_Run_Start'))}",
+                                            "LastRunUtc": "@{if(equals(variables('capped'), true), if(empty(body('Read_Checkpoint')?['LastRunUtc']), addMinutes(outputs('Capture_Run_Start'), mul(-1, outputs('Determine_Lookback'))), if(less(ticks(addMinutes(outputs('Capture_Run_Start'), mul(-1, outputs('Determine_Lookback')))), ticks(body('Read_Checkpoint')?['LastRunUtc'])), addMinutes(outputs('Capture_Run_Start'), mul(-1, outputs('Determine_Lookback'))), body('Read_Checkpoint')?['LastRunUtc'])), outputs('Capture_Run_Start'))}",
                                             "LookbackMinutesUsed": "@{outputs('Determine_Lookback')}",
                                             "PagesRead": "@{variables('pages_read')}",
                                             "NewAlarmsIngested": "@{variables('new_alarms')}",
-                                            "Capped": "@{variables('capped')}"
+                                            "Capped": "@variables('capped')"
                                         },
                                         "retryPolicy": {
                                             "type": "exponential",

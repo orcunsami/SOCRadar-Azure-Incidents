@@ -48,6 +48,14 @@ def lookback(old, new):
     return edit
 
 
+def lookback_all(old, new):
+    def edit(t):
+        node = find(import_actions(t), "Determine_Lookback")
+        assert old in node["inputs"], old
+        node["inputs"] = node["inputs"].replace(old, new)
+    return edit
+
+
 def drop_user_agent(t):
     del find(import_actions(t), "Get_SOCRadar_Page")["inputs"]["headers"]["User-Agent"]
 
@@ -75,18 +83,30 @@ def drop_truncated_gate(t):
     gate[:] = [g for g in gate if "incidents_truncated" not in json.dumps(g)]
 
 
+def suppress_capped_daily(t):
+    actions = import_actions(t)
+    expression = actions["Determine_Lookback"]["inputs"]
+    start = expression.index("if(equals(toLower(string(coalesce(body('Read_Checkpoint')?['Capped']")
+    end = expression.index(", min(max(", start)
+    branch = expression[start:end]
+    assert branch.endswith(", 7200, 0))")
+    branch = branch[:-len(", 7200, 0))")] + ", 0, 0))"
+    actions["Determine_Lookback"]["inputs"] = expression[:start] + branch + expression[end:]
+
+
 MUTATIONS = [
     ("the once-a-day guard removed (rescan on every run)",
-     lookback("less(ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc']", "greaterOrEquals(ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc']")),
-    ("the guard reads the checkpoint without a fallback",
-     lookback("less(ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow()))", "less(ticks(body('Read_Checkpoint')?['LastRunUtc'])")),
+     lookback("less(ticks(if(empty(body('Read_Checkpoint')?['LastRunUtc']), utcNow(), body('Read_Checkpoint')?['LastRunUtc'])), ticks(concat(",
+             "greater(ticks(if(empty(body('Read_Checkpoint')?['LastRunUtc']), utcNow(), body('Read_Checkpoint')?['LastRunUtc'])), ticks(concat(")),
+    ("the guard uses a stale fallback for an empty checkpoint",
+     lookback_all("if(empty(body('Read_Checkpoint')?['LastRunUtc']), utcNow(), body('Read_Checkpoint')?['LastRunUtc'])",
+                 "if(empty(body('Read_Checkpoint')?['LastRunUtc']), '2026-01-01T00:00:00Z', body('Read_Checkpoint')?['LastRunUtc'])")),
     ("the rescan window cut to 12 hours", lookback("7200", "720")),
     ("the rescan hour moved to 19:00", lookback("'T09:00:00Z'", "'T19:00:00Z'")),
-    ("a capped run triggers the 7200-minute expansion",
-     lookback("not(equals(body('Read_Checkpoint')?['Capped'], true)), ", "")),
+    ("a capped run suppresses the daily expansion", suppress_capped_daily),
     ("the rescan before 09:00 instead of after",
-     lookback("and(not(equals(body('Read_Checkpoint')?['Capped'], true)), greaterOrEquals(ticks(utcNow())",
-             "and(not(equals(body('Read_Checkpoint')?['Capped'], true)), less(ticks(utcNow())")),
+     lookback("greaterOrEquals(ticks(utcNow()), ticks(concat(formatDateTime(utcNow(), 'yyyy-MM-dd'), 'T09:00:00Z')))"
+              , "less(ticks(utcNow()), ticks(concat(formatDateTime(utcNow(), 'yyyy-MM-dd'), 'T09:00:00Z')))")),
     ("the 7-day clamp removed", lookback("10080", "100800")),
     ("the first daily window loses its margin", initial_window("1515", "1440")),
     ("the first daily window is applied in Off", initial_window("'Off'", "'8'")),

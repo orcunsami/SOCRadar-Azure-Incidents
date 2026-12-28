@@ -54,7 +54,7 @@ def ticks(value):
 
 # ---- a small evaluator for the expression, nothing more --------------------------------
 
-TOKEN = re.compile(r"\s*(?:(?P<str>'(?:[^']|'')*')|(?P<num>\d+)|(?P<name>[A-Za-z_]\w*)|(?P<op>\?\[|[(),\]]))")
+TOKEN = re.compile(r"\s*(?:(?P<str>'(?:[^']|'')*')|(?P<num>-?\d+)|(?P<name>[A-Za-z_]\w*)|(?P<op>\?\[|[(),\]]))")
 
 
 def tokenize(text):
@@ -127,6 +127,7 @@ def evaluate(expression, now, checkpoint, params):
             "add": lambda x, y: x + y, "sub": lambda x, y: x - y,
             "mul": lambda x, y: x * y, "div": lambda x, y: x // y,
             "ticks": ticks,
+            "addMinutes": lambda dt, minutes: dt + timedelta(minutes=minutes),
             "concat": lambda *xs: "".join(str(x) for x in xs),
             "formatDateTime": fmt,
             "and": lambda *xs: all(xs),
@@ -134,6 +135,9 @@ def evaluate(expression, now, checkpoint, params):
             "equals": lambda x, y: x == y,
             "greaterOrEquals": lambda x, y: x >= y,
             "less": lambda x, y: x < y,
+            "greater": lambda x, y: x > y,
+            "string": lambda x: "" if x is None else str(x),
+            "toLower": lambda x: x.lower(),
         }
         return table[name](*a)
 
@@ -201,7 +205,7 @@ CASES_SLOW = [
 for path in FILES:
     template, expression = lookback_expression(path)
     for label, now, last, expected in CASES:
-        got = evaluate(expression, now, {"LastRunUtc": last} if last else {}, PARAMS)
+        got = evaluate(expression, now, {"LastRunUtc": last} if last is not None else {}, PARAMS)
         check(got == expected, f"{rel(path)}: {label}: expected {expected}, got {got}")
 
     workflow = next(resource for resource in template["resources"] if is_import_app(resource))
@@ -223,10 +227,10 @@ for path in FILES:
         got = evaluate(expression, now, {"LastRunUtc": stamp(day(8, 55, back=1))}, {**PARAMS, "InitialLookbackMinutes": effective})
         check(got == 1400, f"{rel(path)}: checkpoint lookback {mode}/{supplied}: expected 1400, got {got}")
 
-    check("less(ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow())), ticks(concat(" in expression,
-          f"{rel(path)}: the once-a-day guard reads the checkpoint without a fallback")
-    check("not(equals(body('Read_Checkpoint')?['Capped'], true))" in expression,
-          f"{rel(path)}: a still-capped import can trigger the daily 7200-minute expansion")
+    check("ticks(if(empty(body('Read_Checkpoint')?['LastRunUtc']), utcNow(), body('Read_Checkpoint')?['LastRunUtc']))" in expression,
+          f"{rel(path)}: the once-a-day guard does not handle an empty checkpoint safely")
+    check("toLower(string(coalesce(body('Read_Checkpoint')?['Capped'], 'false')))" in expression,
+          f"{rel(path)}: Capped is not normalized safely across text, bool, and missing values")
     gate = None
     for resource in template["resources"]:
         if is_import_app(resource):
@@ -237,14 +241,14 @@ for path in FILES:
           f"Direct mode, list of existing incidents complete): {json.dumps(gate)[:200]}")
 
     for label, now, last, expected in CASES_SLOW:
-        got = evaluate(expression, now, {"LastRunUtc": last} if last else {}, SLOW)
+        got = evaluate(expression, now, {"LastRunUtc": last} if last is not None else {}, SLOW)
         check(got == expected, f"{rel(path)}: {label}: expected {expected}, got {got}")
 
     capped_stamp = stamp(day(9, 0, back=1) - timedelta(minutes=1515))
     capped_minutes = evaluate(expression, day(9, 0), {"LastRunUtc": capped_stamp, "Capped": True},
                               {"InitialLookbackMinutes": 1515, "PollingIntervalMinutes": 5})
-    check(capped_minutes == 2970,
-          f"{rel(path)}: a still-capped daily import must keep the elapsed window (expected 2970, got {capped_minutes})")
+    check(capped_minutes >= 7200,
+          f"{rel(path)}: a still-capped import must reach the daily five-day window (expected >=7200, got {capped_minutes})")
 
     names = " ".join(template.get("parameters", {})).lower()
     check("rescan" not in names, f"{rel(path)}: a parameter exposes the rescan")

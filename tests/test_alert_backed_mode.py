@@ -1013,8 +1013,8 @@ for path, template in ((ROOT, root), (IMPORT, import_pb)):
     last = ckpt["inputs"]["body"].get("LastRunUtc", "")
     check("variables('capped')" in last and "body('Read_Checkpoint')?['LastRunUtc']" in last
           and "outputs('Capture_Run_Start')" in last,
-          f"{label}: a capped run must rewrite the previous LastRunUtc instead of advancing")
-    check(ckpt["inputs"]["body"].get("Capped") == "@{variables('capped')}"
+          f"{label}: a capped run must retain its earliest window start")
+    check(ckpt["inputs"]["body"].get("Capped") == "@variables('capped')"
           and ckpt["inputs"]["body"].get("NewAlarmsIngested") == "@{variables('new_alarms')}",
           f"{label}: the checkpoint row must record the cap state")
 

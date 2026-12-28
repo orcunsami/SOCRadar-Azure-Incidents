@@ -126,6 +126,12 @@ jobs:
       - name: The daily rescan test actually fails when the rescan is broken
         run: python3 tests/mutate_daily_rescan.py
 
+      - name: Capped checkpoint windows preserve the daily scan and strict value types
+        run: python3 tests/test_checkpoint_window.py
+
+      - name: The checkpoint-window test catches every reported regression
+        run: python3 tests/mutate_checkpoint_window.py
+
       - name: Import supports a daily hour and keeps the default minute schedule
         run: python3 tests/test_import_daily_hour.py
 

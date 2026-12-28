@@ -435,14 +435,15 @@ with the time the run *started*:
 
 - Without a checkpoint, minute polling uses `InitialLookbackMinutes` (600 by default). Daily
   Import uses at least 1515 minutes (25 hours and 15 minutes) and honors larger values.
-- Otherwise the gap since the last successful run, plus 15 minutes of overlap, with a floor of
-  `max(PollingIntervalMinutes x 6, 60)` minutes and a ceiling of 7 days.
-- The first run at or after 09:00 UTC each day, when the last run was before 09:00 UTC, reads at
-  least the last 5 days (7200 minutes) once, so an alarm that reached SOCRadar late is still
-  picked up. Nothing exposes it as a parameter. Measured: a checkpoint rewound 3 days gave a 7200
-  minute window, not 4335.
-- The row is written only after the run has read every page. A run that dies halfway leaves the
-  window where it was, so nothing is skipped.
+- Otherwise the gap since the last run, plus 15 minutes of overlap, with a floor of
+  `max(PollingIntervalMinutes x 6, 60)` minutes and a ceiling of 7 days. While a prior run is
+  capped, the ceiling is lifted until a run reads every page.
+- The first run at or after 09:00 UTC each day, when the checkpoint does not yet cover the last
+  5 days, reads at least 7200 minutes. If that run is capped, its window stays in place and the
+  completed scan is not repeated that day. Nothing exposes this as a parameter.
+- A completed run writes the row after every page is read. A capped run records its window start
+  and a boolean `Capped` value; follow-up runs continue from that start and may look back beyond
+  7 days until they complete.
 - On a fresh deployment the first write can fail while the role assignment propagates. That is
   recorded in the run history and is not fatal: the window stays on the fallback and the next
   run writes the row.
