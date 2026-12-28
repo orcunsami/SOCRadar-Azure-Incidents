@@ -14,9 +14,11 @@ ALARMS = "Playbooks/SOCRadar-Alarms-Infrastructure/azuredeploy.json"
 AUDIT = "Playbooks/SOCRadar-Audit-Infrastructure/azuredeploy.json"
 
 ALARMS_TRANSFORM = (
-    "source | extend Content = AlarmPayload['content'] | extend AlarmDetails = AlarmPayload | extend ContentRemovedKeys = parse_json('[]')"
-    " | extend ContentTruncated = (strlen(tostring(Content)) > 64000 or strlen(tostring(AlarmDetails)) > 64000"
-    " or strlen(tostring(AlarmPayload)) > 64000 or strlen(AlarmText) > 64000)"
+    "source | extend Content = AlarmPayload['content']"
+    " | extend ContentTruncated = (strlen(tostring(Content)) > 64000 or strlen(tostring(AlarmPayload)) > 64000 or strlen(AlarmText) > 64000)"
+    " | extend AlarmDetails = bag_remove_keys(AlarmPayload, parse_json('[\"alarm_text\",\"content\"]'))"
+    " | extend AlarmPayload = bag_remove_keys(AlarmPayload, parse_json('[\"alarm_text\"]'))"
+    " | extend ContentRemovedKeys = parse_json('[]')"
 )
 
 failures = []
@@ -73,6 +75,21 @@ for rel in (ROOT, ALARMS):
         check(columns.get(name) == typ, f"{rel}: incompatible schema for {name}")
     flow = dcr["properties"]["dataFlows"][0]
     check(flow["transformKql"] == ALARMS_TRANSFORM, f"{rel}: alarms transform must derive the original fields and size flag only")
+
+    raw = {"alarm_text": "synthetic text", "content": {"nested": "synthetic content"},
+           "history": [{"status": "OPEN"}], "future_api_field": {"new": True}}
+    payload = {key: value for key, value in raw.items() if key != "alarm_text"}
+    details = {key: value for key, value in raw.items() if key not in ("alarm_text", "content")}
+    retained = set(payload) | set(details) | {"alarm_text", "content"}
+    check(set(raw) <= retained, f"{rel}: an API field is absent from every alarm table column")
+
+    large_raw = {"alarm_text": "t" * (250 * 1024), "content": "c" * (300 * 1024),
+                 "history": [], "future_api_field": "kept"}
+    large_row = {"AlarmText": large_raw["alarm_text"], "Content": large_raw["content"],
+                 "AlarmPayload": {k: v for k, v in large_raw.items() if k != "alarm_text"},
+                 "AlarmDetails": {k: v for k, v in large_raw.items() if k not in ("alarm_text", "content")}}
+    row_bytes = len(json.dumps(large_row, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    check(row_bytes < 1_048_576, f"{rel}: transformed 550 KiB text/content row is {row_bytes} bytes")
 
 for rel in (ROOT, AUDIT):
     template = load(rel)

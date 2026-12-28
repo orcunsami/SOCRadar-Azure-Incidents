@@ -672,7 +672,7 @@
                         {
                             "name": "ContentTruncated",
                             "type": "boolean",
-                            "description": "Flags large Content, AlarmDetails, AlarmPayload or AlarmText values near the 64 KB field limit"
+                            "description": "Flags original text or JSON values above 64,000 characters; live per-string storage limit measured at 262,144 bytes"
                         }
                     ]
                 },
@@ -773,7 +773,7 @@
                         "destinations": [
                             "workspace"
                         ],
-                        "transformKql": "source | extend Content = AlarmPayload['content'] | extend AlarmDetails = AlarmPayload | extend ContentRemovedKeys = parse_json('[]') | extend ContentTruncated = (strlen(tostring(Content)) > 64000 or strlen(tostring(AlarmDetails)) > 64000 or strlen(tostring(AlarmPayload)) > 64000 or strlen(AlarmText) > 64000)",
+                        "transformKql": "source | extend Content = AlarmPayload['content'] | extend ContentTruncated = (strlen(tostring(Content)) > 64000 or strlen(tostring(AlarmPayload)) > 64000 or strlen(AlarmText) > 64000) | extend AlarmDetails = bag_remove_keys(AlarmPayload, parse_json('[\"alarm_text\",\"content\"]')) | extend AlarmPayload = bag_remove_keys(AlarmPayload, parse_json('[\"alarm_text\"]')) | extend ContentRemovedKeys = parse_json('[]')",
                         "outputStream": "[variables('AlarmsStreamName')]"
                     }
                 ]

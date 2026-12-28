@@ -62,7 +62,10 @@ def verify_ingestion(workspace, ruleset):
     rows = query(workspace, source + ";\n" + alarms
                  + " | project Content, AlarmDetails, AlarmPayload, AlarmText, ContentRemovedKeys, flag=iff(ContentTruncated, 1, 0)")
     assert len(rows) == 1
-    for key, expected in (("Content", raw["content"]), ("AlarmDetails", raw), ("AlarmPayload", raw), ("ContentRemovedKeys", [])):
+    expected_details = {k: v for k, v in raw.items() if k not in ("alarm_text", "content")}
+    expected_payload = {k: v for k, v in raw.items() if k != "alarm_text"}
+    for key, expected in (("Content", raw["content"]), ("AlarmDetails", expected_details),
+                          ("AlarmPayload", expected_payload), ("ContentRemovedKeys", [])):
         actual = rows[0][key]
         assert (json.loads(actual) if isinstance(actual, str) else actual) == expected, key
     assert rows[0]["AlarmText"] == raw["alarm_text"] and int(rows[0]["flag"]) == 0

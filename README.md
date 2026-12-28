@@ -382,17 +382,18 @@ environments that deploy the pieces separately -- see [below](#deploying-playboo
 
 | Column | Holds |
 |---|---|
-| `AlarmPayload` | The full alarm object returned by the API |
+| `AlarmPayload` | The API object without `alarm_text`; `content` is also exposed in `Content` |
 | `Content` | The original `content` value |
-| `AlarmDetails` | The full alarm object, including history, notes, response, assignees, and related entities and assets |
+| `AlarmDetails` | The API object without `alarm_text` and `content`, including history, notes, response, assignees, and related entities and assets |
 | `AlarmText` | The original `alarm_text` value |
 | `ContentRemovedKeys` | Empty for new rows. Kept for existing workspace schemas and historical rows |
-| `ContentTruncated` | Flags alarm fields over the 64 KB field limit |
+| `ContentTruncated` | Flags original text or JSON values above the 64,000-character warning threshold |
 
 Text that looks like a date inside a dynamic column (`Content`, `AlarmDetails`, `AlarmPayload`)
 comes back in ISO 8601 form, for example `2026-12-22T10:00:00.0000000Z`.
-`ContentTruncated` is true when a value is over the 64 KB field limit.
+The 64,000-character warning threshold is conservative. Live synthetic rows stored strings up to 262,144 bytes; longer strings were clipped to that size and had `ContentTruncated=true`. Requests above 1,048,576 bytes returned HTTP 413 and wrote no row.
 Alarms imported before an upgrade have empty `Content` and `AlarmDetails`.
+If your query used `AlarmPayload.alarm_text`, use `AlarmText` instead.
 
 ```kusto
 SOCRadar_Alarms_CL

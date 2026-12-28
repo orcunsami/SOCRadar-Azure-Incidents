@@ -40,6 +40,9 @@ def drop_column(name):
 
 
 CONTENT = "Content = AlarmPayload['content']"
+OLD_TRANSFORM = ("source | extend Content = AlarmPayload['content'] | extend AlarmDetails = AlarmPayload | extend ContentRemovedKeys = parse_json('[]')"
+                 " | extend ContentTruncated = (strlen(tostring(Content)) > 64000 or strlen(tostring(AlarmDetails)) > 64000"
+                 " or strlen(tostring(AlarmPayload)) > 64000 or strlen(AlarmText) > 64000)")
 MUTATIONS = {
     f"Content drops {key}": kql_edit(CONTENT, CONTENT.replace(
         "AlarmPayload['content']", f"bag_remove_keys(AlarmPayload['content'], parse_json('{json.dumps([key])}'))"
@@ -48,12 +51,13 @@ MUTATIONS = {
                 "secret_match_text", "$.outer.api_key", "$.outer.token")
 }
 MUTATIONS.update({
+    "old duplicated transform restored": kql_edit("source | extend Content = AlarmPayload['content']", OLD_TRANSFORM),
     "DCR rejects dynamic literals": kql_edit("ContentRemovedKeys = parse_json('[]')", "ContentRemovedKeys = dynamic([])"),
     "free-text AlarmText shortened": kql_edit(" | extend ContentTruncated", " | extend AlarmText = substring(AlarmText, 0, 1000) | extend ContentTruncated"),
     "title blanked": kql_edit(" | extend ContentTruncated", " | extend Title = '' | extend ContentTruncated"),
-    "new top-level fields dropped": kql_edit("AlarmDetails = AlarmPayload", """AlarmDetails = bag_remove_keys(AlarmPayload, parse_json('["history"]'))"""),
+    "new top-level fields dropped": kql_edit("parse_json('[\"alarm_text\",\"content\"]')", "parse_json('[\"alarm_text\",\"content\",\"history\"]')"),
     "raw payload overwritten": kql_edit(" | extend ContentTruncated", " | extend AlarmPayload = parse_json('{}') | extend ContentTruncated"),
-    "oversize flag removed": kql_edit("> 64000 or strlen(tostring(AlarmDetails))", "> 640000 or strlen(tostring(AlarmDetails))"),
+    "oversize flag removed": kql_edit("> 64000 or strlen(tostring(AlarmPayload))", "> 640000 or strlen(tostring(AlarmPayload))"),
     "Content column missing": drop_column("Content"),
     "AlarmDetails column missing": drop_column("AlarmDetails"),
 })
