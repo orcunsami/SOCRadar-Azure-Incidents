@@ -227,7 +227,7 @@ for path in FILES:
         got = evaluate(expression, now, {"LastRunUtc": stamp(day(8, 55, back=1))}, {**PARAMS, "InitialLookbackMinutes": effective})
         check(got == 1400, f"{rel(path)}: checkpoint lookback {mode}/{supplied}: expected 1400, got {got}")
 
-    check("ticks(if(empty(body('Read_Checkpoint')?['LastRunUtc']), utcNow(), body('Read_Checkpoint')?['LastRunUtc']))" in expression,
+    check("ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow()))" in expression,
           f"{rel(path)}: the once-a-day guard does not handle an empty checkpoint safely")
     check("toLower(string(coalesce(body('Read_Checkpoint')?['Capped'], 'false')))" in expression,
           f"{rel(path)}: Capped is not normalized safely across text, bool, and missing values")

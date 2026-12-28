@@ -194,6 +194,37 @@ def main():
         if rows[5][4] >= 7200: failed.append(f"{path}: daily scan repeated on same day")
         if rows[0][5] is not True: failed.append(f"{path}: Capped was not stored as a boolean")
 
+        # A long capped backlog must not accumulate the 15-minute normal-run cushion.
+        first = datetime(2026, 12, 27, 12, 50)
+        checkpoint = {"LastRunUtc": iso(first - timedelta(minutes=5)), "Capped": True}
+        first_start = None
+        prior_start = None
+        drift = 0
+        capped_rows = []
+        for index in range(72):
+            clock = first + timedelta(minutes=5 * index)
+            span = evaluate(look_expr, clock, checkpoint, params)
+            begin = start_from_epoch(evaluate(epoch_expr, clock, checkpoint, params, lookback=span))
+            if first_start is None:
+                first_start = begin
+            if prior_start is not None:
+                if begin > prior_start:
+                    failed.append(f"{path}: 72-run capped window moved forward at run {index + 1}")
+                drift = int((first_start - begin).total_seconds() // 60)
+            capture = clock
+            stored_last = evaluate(last_expr, clock, checkpoint, params, capped=True,
+                                   capture=capture, lookback=span)
+            stored_cap = evaluate(capped_expr, clock, checkpoint, params, capped=True,
+                                  capture=capture, lookback=span)
+            capped_rows.append((clock, begin, stored_last, span))
+            prior_start = begin
+            checkpoint = {"LastRunUtc": iso(stored_last) if isinstance(stored_last, datetime) else stored_last,
+                          "Capped": stored_cap}
+        if drift > 72:
+            failed.append(f"{path}: 72 capped runs drifted {drift} minutes (maximum 72)")
+        if path.endswith("azuredeploy.json") and "Seperate-Repo/Playbooks" not in path:
+            print(f"DRIFT 72 capped runs={drift}m first={capped_rows[0][1].isoformat()} last={capped_rows[-1][1].isoformat()}")
+
         # Fresh, blank legacy, 10080 initial window, midnight and next-day 09:00, and capped scan.
         for label, cp, first, initial in (
             ("missing", {}, datetime(2026, 12, 26, 23, 55), 10080),

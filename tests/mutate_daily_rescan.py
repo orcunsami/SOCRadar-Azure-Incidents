@@ -86,21 +86,17 @@ def drop_truncated_gate(t):
 def suppress_capped_daily(t):
     actions = import_actions(t)
     expression = actions["Determine_Lookback"]["inputs"]
-    start = expression.index("if(equals(toLower(string(coalesce(body('Read_Checkpoint')?['Capped']")
-    end = expression.index(", min(max(", start)
-    branch = expression[start:end]
-    assert branch.endswith(", 7200, 0))")
-    branch = branch[:-len(", 7200, 0))")] + ", 0, 0))"
-    actions["Determine_Lookback"]["inputs"] = expression[:start] + branch + expression[end:]
+    assert expression.count("7200") == 1
+    actions["Determine_Lookback"]["inputs"] = expression.replace("7200", "0", 1)
 
 
 MUTATIONS = [
     ("the once-a-day guard removed (rescan on every run)",
-     lookback("less(ticks(if(empty(body('Read_Checkpoint')?['LastRunUtc']), utcNow(), body('Read_Checkpoint')?['LastRunUtc'])), ticks(concat(",
-             "greater(ticks(if(empty(body('Read_Checkpoint')?['LastRunUtc']), utcNow(), body('Read_Checkpoint')?['LastRunUtc'])), ticks(concat(")),
+     lookback("less(ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow())), ticks(concat(",
+             "greater(ticks(coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow())), ticks(concat(")),
     ("the guard uses a stale fallback for an empty checkpoint",
-     lookback_all("if(empty(body('Read_Checkpoint')?['LastRunUtc']), utcNow(), body('Read_Checkpoint')?['LastRunUtc'])",
-                 "if(empty(body('Read_Checkpoint')?['LastRunUtc']), '2026-01-01T00:00:00Z', body('Read_Checkpoint')?['LastRunUtc'])")),
+     lookback_all("coalesce(body('Read_Checkpoint')?['LastRunUtc'], utcNow())",
+                 "coalesce(body('Read_Checkpoint')?['LastRunUtc'], '2026-01-01T00:00:00Z')")),
     ("the rescan window cut to 12 hours", lookback("7200", "720")),
     ("the rescan hour moved to 19:00", lookback("'T09:00:00Z'", "'T19:00:00Z'")),
     ("a capped run suppresses the daily expansion", suppress_capped_daily),

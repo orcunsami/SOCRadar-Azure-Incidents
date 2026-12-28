@@ -37,12 +37,8 @@ def find_write(actions):
 def change_daily(template):
     actions = import_actions(template)
     expression = actions["Determine_Lookback"]["inputs"]
-    start = expression.index(f"if(equals(toLower(string(coalesce({CAP}, 'false')))")
-    end = expression.index(", min(max(", start)
-    branch = expression[start:end]
-    assert branch.endswith(", 7200, 0))")
-    branch = branch[:-len(", 7200, 0))")] + ", 0, 0))"
-    actions["Determine_Lookback"]["inputs"] = expression[:start] + branch + expression[end:]
+    assert expression.count("7200") == 1
+    actions["Determine_Lookback"]["inputs"] = expression.replace("7200", "0", 1)
 
 
 
@@ -55,12 +51,15 @@ def restore_coalesce(template):
 def restore_clamp(template):
     actions = import_actions(template)
     expr = actions["Determine_Lookback"]["inputs"]
-    start = expr.index(f"if(equals(toLower(string(coalesce({CAP}, 'false')))")
-    end = expr.index(", min(max(", start)
-    branch = expr[start:end]
-    result_start = branch.index(", max(") + 2
-    branch = branch[:result_start] + "min(" + branch[result_start:] + ", 10080)"
-    actions["Determine_Lookback"]["inputs"] = expr[:start] + branch + expr[end:]
+    assert expr.count("525600") == 1
+    actions["Determine_Lookback"]["inputs"] = expr.replace("525600", "10080", 1)
+
+
+def capped_allowance(template):
+    actions = import_actions(template)
+    expr = actions["Determine_Lookback"]["inputs"]
+    assert expr.count(", 1, 15)") == 1
+    actions["Determine_Lookback"]["inputs"] = expr.replace(", 1, 15)", ", 15, 15)", 1)
 
 
 
@@ -74,6 +73,7 @@ MUTATIONS = (
     ("coalesce keeps the old blank checkpoint", restore_coalesce),
     ("10080 clamp applies during capped buildup", restore_clamp),
     ("capped write stores run start instead of window start", run_start),
+    ("capped allowance restored to 15 minutes", capped_allowance),
 )
 
 
