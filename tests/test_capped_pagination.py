@@ -77,6 +77,7 @@ def expr(value, env):
 
 def main():
     templates = []
+    checkpoint_expressions = []
     for path in TEMPLATES:
         try:
             data = json.loads(path.read_text())
@@ -117,6 +118,7 @@ def main():
             checkpoint = verify.get("actions", {}).get("Write_Checkpoint")
         if not checkpoint or "variables('capped')" not in str(checkpoint.get("inputs", {}).get("body", {}).get("LastRunUtc", "")):
             fail(f"{path}: capped checkpoint no longer holds the window")
+        checkpoint_expressions.append(checkpoint["inputs"]["body"]["LastRunUtc"])
         templates.append((loop, verify))
 
     # Evaluate the completion predicates for capped, normal, failed-page, and timed-out runs.
@@ -151,6 +153,8 @@ def main():
     messages = [x[1]["actions"]["Import_Complete"]["inputs"] for x in templates]
     if messages[0] != messages[1]:
         fail("templates have different completion messages")
+    if checkpoint_expressions[0] != checkpoint_expressions[1]:
+        fail("templates have different checkpoint timestamp behavior")
     print("capped pagination checks passed for both templates")
 
 
