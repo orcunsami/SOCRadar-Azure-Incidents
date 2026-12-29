@@ -92,7 +92,8 @@ SHAPES = {
 def alarm(**extra):
     base = {"alarm_id": 7, "status": "OPEN", "alarm_risk_level": "HIGH", "date": "2026-01-01",
             "alarm_type_details": {"alarm_main_type": "Other", "alarm_sub_type": "X", "alarm_generic_title": "T"},
-            "alarm_asset": "asset.example", "tags": ["t1"], "alarm_text": "text"}
+            "alarm_asset": "asset.example", "tags": ["t1"], "alarm_text": "text",
+            "is_approved": False}
     base.update(extra)
     return base
 
@@ -168,6 +169,7 @@ for path in TEMPLATES:
             check("alarm_text" not in payload, label + ": payload has no second alarm_text")
             check(payload.get("row_shortened") is (None if untouched_row(row, item) else True),
                   label + ": row_shortened must mark exactly the shortened rows")
+            check(payload.get("is_approved") is False, label + ": the alarm link needs is_approved")
             if untouched:
                 check(structured(row) <= 600_000 and total <= 750_000,
                       "%s: full row sent with %d structured and %d total bytes" % (label, structured(row), total))
