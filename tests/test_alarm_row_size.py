@@ -68,7 +68,7 @@ def chain(doc, action, loop, alarm):
         name = before[0]
         order.insert(0, name)
     outputs = {"Parse_AlertBacked_IoC_Arrays": {"ips": [], "domains": [], "urls": []}}
-    context = {"items": {loop: alarm}, "parameters": {"CompanyId": "132"}, "outputs": outputs, "variables": {}}
+    context = {"items": {loop: alarm}, "parameters": {"CompanyId": "1000"}, "outputs": outputs, "variables": {}}
     for name in order:
         outputs[name] = logicapp_eval.evaluate(found[name]["inputs"], context)
     return logicapp_eval.evaluate(found[action]["inputs"]["body"], context)[0], outputs
