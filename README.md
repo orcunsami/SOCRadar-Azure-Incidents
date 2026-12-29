@@ -387,7 +387,7 @@ environments that deploy the pieces separately -- see [below](#deploying-playboo
 | `AlarmDetails` | The API object without `alarm_text` and `content`; large alarms are shortened |
 | `AlarmText` | The original `alarm_text`, shortened when a size limit below applies |
 | `ContentRemovedKeys` | Empty for new rows. Kept for existing workspace schemas and historical rows |
-| `ContentTruncated` | Set on every shortened row, and on any value above 64,000 characters |
+| `ContentTruncated` | Set on every shortened row (marked with `AlarmPayload.row_shortened`) and on any value above 64,000 characters |
 
 Text that looks like a date inside a dynamic column (`Content`, `AlarmDetails`, `AlarmPayload`)
 comes back in ISO 8601 form, for example `2026-12-22T10:00:00.0000000Z`.

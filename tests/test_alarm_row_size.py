@@ -118,7 +118,15 @@ def cases(merged):
     yield "unicode", alarm(content=dict(values, rows=["\u4e00" * 1000] * 200),
                            alarm_related_assets=["\u4e00" * 1000] * 200, alarm_text="\u4e00" * 63_000)
     yield "controls", alarm(content="\x01" * 400_000, alarm_text="\U0001f600\x00\\\"" * 100_000)
+    # Two long CJK lists and a long text: shortened, yet every value stays under the DCR's 64,000.
+    yield "cjk-unflagged", alarm(content=dict(values), alarm_text="\u6f22" * 64_000,
+                                 alarm_related_assets=["\u6f22" * 100] * 700, history=["\u6f22" * 100] * 700)
     yield "big-rule-values", alarm(content={f: ["v" * 100] * 4000 for f in sorted(merged)[:3]})
+
+
+def untouched_row(row, item):
+    return (row["AlarmPayload"] == {k: v for k, v in item.items() if k != "alarm_text"}
+            and row["AlarmText"] == item["alarm_text"])
 
 
 def structured(row):
@@ -141,9 +149,10 @@ for path in TEMPLATES:
                 continue
             payload = row["AlarmPayload"]
             total = byte_len(row) + byte_len(payload)
-            untouched = (payload == {k: v for k, v in item.items() if k != "alarm_text"}
-                         and row["AlarmText"] == item["alarm_text"])
+            untouched = untouched_row(row, item)
             check("alarm_text" not in payload, label + ": payload has no second alarm_text")
+            check(payload.get("row_shortened") is (None if untouched_row(row, item) else True),
+                  label + ": row_shortened must mark exactly the shortened rows")
             if untouched:
                 check(structured(row) <= 600_000 and total <= 750_000,
                       "%s: full row sent with %d structured and %d total bytes" % (label, structured(row), total))
@@ -153,8 +162,6 @@ for path in TEMPLATES:
             check(2 * sum(byte_len(v) for v in containers) <= 600_000,
                   "%s: shortened row still carries large objects" % label)
             content = payload.get("content")
-            check(max(len(logicapp_eval.text(content)), len(logicapp_eval.text(payload)),
-                      len(row["AlarmText"])) > 64_000, label + ": DCR would not set ContentTruncated")
             source = item.get("content") if isinstance(item.get("content"), dict) else {}
             fields = dict(payload, **(content if isinstance(content, dict) else {}))
             for field in sorted(merged):
@@ -182,6 +189,11 @@ for path in TEMPLATES:
               "%s %s: short list plus long text below both limits stays whole" % (path, action))
 
     for node in walk(doc["resources"]):
+        flow = node.get("transformKql")
+        if isinstance(flow, str) and "ContentTruncated" in flow:
+            # tostring() of a missing key is "", so the flag is false, never null, on a whole row.
+            check("or tostring(AlarmPayload['row_shortened']) =~ 'true')" in flow,
+                  path + ": the DCR must flag every row the workflow shortened")
         for value in node.values():
             if isinstance(value, str) and value.startswith("@") and "Alarm_Row" in value:
                 check(len(value) < 8192, path + ": row expression is under 8,192 characters")

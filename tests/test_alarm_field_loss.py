@@ -15,7 +15,7 @@ AUDIT = "Playbooks/SOCRadar-Audit-Infrastructure/azuredeploy.json"
 
 ALARMS_TRANSFORM = (
     "source | extend Content = AlarmPayload['content']"
-    " | extend ContentTruncated = (strlen(tostring(Content)) > 64000 or strlen(tostring(AlarmPayload)) > 64000 or strlen(AlarmText) > 64000)"
+    " | extend ContentTruncated = (strlen(tostring(Content)) > 64000 or strlen(tostring(AlarmPayload)) > 64000 or strlen(AlarmText) > 64000 or tostring(AlarmPayload['row_shortened']) =~ 'true')"
     " | extend AlarmDetails = bag_remove_keys(AlarmPayload, parse_json('[\"alarm_text\",\"content\"]'))"
     " | extend AlarmPayload = bag_remove_keys(AlarmPayload, parse_json('[\"alarm_text\"]'))"
     " | extend ContentRemovedKeys = parse_json('[]')"

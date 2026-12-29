@@ -63,9 +63,19 @@ def mutate(doc, kind):
             post["body"] = "@createArray(outputs('Compose_Alert_Alarm_Row'))"
         elif kind == "content guard removed":
             node[prefix + "_Alarm_Row_Parts"]["inputs"]["content"] = "@items('%s')?['content']" % loop_of(prefix)
+        elif kind == "marker lost in one step":
+            tier65 = node[prefix + "_Alarm_Row_65k"]["inputs"]
+            tier65["AlarmPayload"] = "@removeProperty(%s, 'row_shortened')" % tier65["AlarmPayload"][1:]
         elif kind == "smallest step skipped":
             post["body"] = change(post["body"], "outputs('%s_Alarm_Row_30k')))))" % prefix,
                                   "outputs('%s_Alarm_Row_65k')))))" % prefix)
+
+
+def drop_dcr_flag(doc):
+    for node in walk(doc):
+        if "ContentTruncated" in str(node.get("transformKql", "")):
+            node["transformKql"] = change(node["transformKql"],
+                                          " or tostring(AlarmPayload['row_shortened']) =~ 'true'", "")
 
 
 def loop_of(prefix):
@@ -76,7 +86,9 @@ def run(kind):
     with tempfile.TemporaryDirectory(prefix="alarm-size-") as temp:
         for path in TEMPLATES:
             doc = json.loads((REPO / path).read_text(encoding="ascii"))
-            if kind:
+            if kind == "DCR ignores the marker":
+                drop_dcr_flag(doc)
+            elif kind:
                 mutate(doc, kind)
             target = Path(temp) / path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -87,7 +99,8 @@ def run(kind):
 
 
 KINDS = ("copy not counted", "threshold at 1,000,000", "object not stringified", "rule field dropped",
-         "only one path fixed", "content guard removed", "smallest step skipped")
+         "only one path fixed", "content guard removed", "smallest step skipped",
+         "marker lost in one step", "DCR ignores the marker")
 
 control = run(None)
 if control.returncode != 0:
