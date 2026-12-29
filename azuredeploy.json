@@ -2688,7 +2688,7 @@
                                                                     "Compose_Direct_Alarm_Row_Parts": {
                                                                         "type": "Compose",
                                                                         "inputs": {
-                                                                            "content": "@if(startsWith(string(createArray(items('For_Each_Alarm')?['content'])), '[{'), items('For_Each_Alarm')?['content'], json('{}'))",
+                                                                            "content": "@if(startsWith(string(setProperty(json('{}'), 'c', items('For_Each_Alarm')?['content'])), '{\"c\":{'), items('For_Each_Alarm')?['content'], json('{}'))",
                                                                             "rest": "@removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(items('For_Each_Alarm'), 'alarm_text'), 'content'), 'alarm_related_assets'), 'alarm_related_entities'), 'related_assets'), 'related_entities'), 'history'), 'notes'), 'extra'), 'alarm_assignees'), 'alarm_response')"
                                                                         },
                                                                         "runAfter": {
@@ -3195,7 +3195,7 @@
                                                                 "Compose_Alert_Alarm_Row_Parts": {
                                                                     "type": "Compose",
                                                                     "inputs": {
-                                                                        "content": "@if(startsWith(string(createArray(items('For_Each_Alarm_AlertBacked')?['content'])), '[{'), items('For_Each_Alarm_AlertBacked')?['content'], json('{}'))",
+                                                                        "content": "@if(startsWith(string(setProperty(json('{}'), 'c', items('For_Each_Alarm_AlertBacked')?['content'])), '{\"c\":{'), items('For_Each_Alarm_AlertBacked')?['content'], json('{}'))",
                                                                         "rest": "@removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(removeProperty(items('For_Each_Alarm_AlertBacked'), 'alarm_text'), 'content'), 'alarm_related_assets'), 'alarm_related_entities'), 'related_assets'), 'related_entities'), 'history'), 'notes'), 'extra'), 'alarm_assignees'), 'alarm_response')"
                                                                     },
                                                                     "runAfter": {
