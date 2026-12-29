@@ -455,9 +455,17 @@ if root_nested:
         check('where SourceOrder == 0 or (isnotempty(trim(@"\\s", tostring(Item))) and tostring(Item) !in ("{}", "[]"))' in query
               and "| where array_length(Items) > 0" in query,
               "original array entries must survive while empty fallback entries are skipped")
-        check('mv-expand ContentKey = bag_keys(Bag)' in query and '| summarize ContentRows = make_list(Row))' in query,
+        check('mv-expand ContentKey = array_slice(bag_keys(Bag), 0, 199) to typeof(string)' in query
+              and '| summarize ContentRows = make_list(Row))' in query,
               "ungrouped aggregation must retain rows with no content")
-        check('where SourceOrder == 0 or (isnotempty(trim(@"\\s", RawValue))' in query,
+        # Every expansion copies its source once per element: one long list would end the whole
+        # query with E_LOW_MEMORY_CONDITION, so each is cut to 200 entries before it is opened.
+        check('| extend FieldValue = iff(gettype(FieldValue) == "array", array_slice(FieldValue, 0, 199), FieldValue)\n'
+              '    | project-away Bag, ContentKey\n' in query
+              and 'iff(gettype(Item) == "dictionary", array_slice(bag_keys(Item), 0, 199), dynamic([""]))' in query
+              and "RawValue" not in query,
+              "lists, content keys and object keys must be bounded before they are expanded")
+        check('where SourceOrder == 0 or (isnotempty(trim(@"\\s", tostring(FieldValue)))' in query,
               "original Content keys must survive, including explicit null and empty values")
         check('FirstSource = min(SourceOrder) by FieldKey' in query and '| where toint(Entry.s) == FirstSource' in query
               and 'FieldKey = tolower(Label)' in query and "arg_min(SourceOrder" not in query,
@@ -474,7 +482,7 @@ if root_nested:
         check('strcat(ObjectKey, ": ", iff(isnull(Item[ObjectKey]), "null", tostring(Item[ObjectKey])))' in query
               and 'strcat_array(Parts, "; ")' in query and 'bag_keys(Item)' in query,
               "object fields must be joined structurally without modifying values")
-        check('RawValue = tostring(FieldValue)' in query and 'tostring(Item)' in query,
+        check('!in ("[]", "{}")' in query and 'tostring(FieldValue)' in query and 'tostring(Item)' in query,
               "punctuation and newlines in values must stay intact")
         check('strcat_array(ContentRows, "\\n")' in query and 'coalesce(AlarmText, "No details")' in query
               and 'replace_string(tostring(Bag[ContentKey])' not in query,

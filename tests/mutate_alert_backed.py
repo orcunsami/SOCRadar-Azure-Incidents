@@ -443,7 +443,7 @@ def m_content_wrong_byte_count(t):
 def m_content_lists_json(t):
     r, _ = rule(t)
     r["properties"]["query"] = r["properties"]["query"].replace(
-        'strcat_array(Items, iff(Objects > 0, " / ", ", "))', 'RawValue')
+        'strcat_array(Items, iff(Objects > 0, " / ", ", "))', 'tostring(FieldValue)')
 
 
 def m_content_object_json(t):
@@ -597,6 +597,10 @@ MUTATIONS = [
     ("credential origin keys on the word Machine", (ROOT, IMPORT), m_origin_by_machine_word),
     ("leak entity may be a SOCRadar link", (ROOT, IMPORT), m_leak_url_any),
     ("query exceeds the platform limit", (ROOT, IMPORT), m_query_too_long),
+    ("one rule opens a whole list", (ROOT, IMPORT),
+     q_replace('array_slice(FieldValue, 0, 199)', 'FieldValue')),
+    ("one rule opens every object key", (ROOT, IMPORT),
+     q_replace('array_slice(bag_keys(Item), 0, 199)', 'bag_keys(Item)')),
     ("IncidentMode defaults to Direct again", (ROOT, IMPORT), m_default_direct),
     ("rule windows on TimeGenerated", (ROOT, IMPORT), m_timegenerated_window),
     ("closed alarms become incidents", (ROOT, IMPORT), m_closed_alarms_alert),
@@ -644,7 +648,7 @@ MUTATIONS = [
     ("planted marker matched case-sensitively", (ROOT, IMPORT), q_replace('(?i)(socradar severity):+', '(socradar severity):+')),
     ("similar Content keys merged", (ROOT, IMPORT), q_replace('| summarize Entries = make_list(bag_pack("s", SourceOrder, "r", Row)), FirstSource = min(SourceOrder) by FieldKey', '| summarize arg_min(SourceOrder, *) by FieldKey')),
     ("fallback list entries kept even when empty", (ROOT, IMPORT), q_replace('where SourceOrder == 0 or (isnotempty(trim(@"\\s", tostring(Item))) and tostring(Item) !in ("{}", "[]"))', '')),
-    ("present empty Content fields dropped", (ROOT, IMPORT), q_replace('where SourceOrder == 0 or (isnotempty(trim(@"\\s", RawValue))', 'where (isnotempty(trim(@"\\s", RawValue))')),
+    ("present empty Content fields dropped", (ROOT, IMPORT), q_replace('where SourceOrder == 0 or (isnotempty(trim(@"\\s", tostring(FieldValue)))', 'where (isnotempty(trim(@"\\s", tostring(FieldValue)))')),
     ("emptied list keeps its label", (ROOT, IMPORT), q_replace('| where array_length(Items) > 0', '')),
     ("non-object Content lost", (ROOT, IMPORT), q_replace('bag_pack("content", ParsedContent)', 'dynamic({})')),
     ("empty Content drops alarm", (ROOT, IMPORT), m_content_empty_dropped),

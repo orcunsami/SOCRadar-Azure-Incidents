@@ -398,6 +398,8 @@ Microsoft Sentinel can accept a large row and then silently keep nothing, mostly
 - If unknown fields are large, they are stored together in `AlarmPayload.truncated_payload`.
 
 The row is still written with `ContentTruncated=true`; open the alarm in SOCRadar for the full data. A query that reads inside a list or object must use `parse_json()` on a shortened row. In the smallest step, several very large lists in non-Latin text can still exceed what Azure keeps. Azure also clips any single text value above 262,144 bytes.
+An alert description shows only the first 200 entries of a large list and the first 200 keys of a large object; see the alarm table or SOCRadar for the rest.
+
 Alarms imported before an upgrade have empty `Content` and `AlarmDetails`.
 If your query used `AlarmPayload.alarm_text`, use `AlarmText` instead.
 
