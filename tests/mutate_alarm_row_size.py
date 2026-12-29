@@ -1,56 +1,100 @@
 #!/usr/bin/env python3
-"""Prove the row-size test catches four ingestion regressions in isolated clones."""
+"""Prove the row-size test catches each way of losing an alarm row again."""
+from concurrent.futures import ThreadPoolExecutor
 import json
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 from pathlib import Path
-import shutil
+import re
 import subprocess
+import sys
 import tempfile
 
 REPO = Path(__file__).resolve().parents[1]
 TEMPLATES = ("azuredeploy.json", "Playbooks/SOCRadar-Alarm-Import/azuredeploy.json")
-COPIED = (*TEMPLATES, "tests/test_alarm_row_size.py")
 
-def actions(node):
+
+def walk(node):
     if isinstance(node, dict):
-        for k,v in node.items():
-            if isinstance(v,dict) and "type" in v: yield k,v
-            yield from actions(v)
-    elif isinstance(node,list):
-        for v in node: yield from actions(v)
+        yield node
+        for value in node.values():
+            yield from walk(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from walk(value)
 
-def mutate(repo, kind):
-    for path in TEMPLATES:
-        file=repo/path; doc=json.loads(file.read_text())
-        def walk(node):
-            if isinstance(node,dict):
-                for name,val in list(node.items()):
-                    if name in ("Ingest_Alarm_Row","Ingest_To_Custom_Table") and isinstance(val,dict) and val.get("type")=="Http":
-                        prefix="Compose_Alert" if name=="Ingest_Alarm_Row" else "Compose_Direct"
-                        loop="For_Each_Alarm_AlertBacked" if name=="Ingest_Alarm_Row" else "For_Each_Alarm"
-                        sibling=node
-                        if kind=="payload": sibling[f"{prefix}_Alarm_Row"]["inputs"]["AlarmPayload"]=f"@items('{loop}')"
-                        elif kind=="truncate": sibling[f"{prefix}_Alarm_Row_30k"]["inputs"]["AlarmText"]=f"@items('{loop}')?['alarm_text']"
-                        elif kind=="bytes": val["inputs"]["body"]=val["inputs"]["body"].replace("length(base64(string(","length(string(").replace("))),3),4)","))")
-                        elif kind=="tier2": val["inputs"]["body"]=val["inputs"]["body"].replace(f"outputs('{prefix}_Alarm_Row_30k')",f"outputs('{prefix}_Alarm_Row_250k')")
-                    else: walk(val)
-            elif isinstance(node,list):
-                for val in node:walk(val)
-        walk(doc); file.write_text(json.dumps(doc,indent=2,ensure_ascii=True)+'\n')
+
+def change(text, old, new):
+    """Replace and insist that something was there to replace."""
+    changed = text.replace(old, new)
+    if changed == text:
+        raise SystemExit("mutation did not apply: " + old)
+    return changed
+
+
+def post_bodies(doc):
+    for node in walk(doc):
+        for name in ("Ingest_To_Custom_Table", "Ingest_Alarm_Row"):
+            if isinstance(node.get(name), dict) and node[name].get("type") == "Http":
+                yield node, name
+
+
+def mutate(doc, kind):
+    for node, name in list(post_bodies(doc)):
+        prefix = "Compose_Alert" if name == "Ingest_Alarm_Row" else "Compose_Direct"
+        post = node[name]["inputs"]
+        tier = node[prefix + "_Alarm_Row_250k"]["inputs"]
+        if kind == "copy not counted":
+            post["body"], count = re.subn(
+                r"add\((div\(mul\(length\(base64\(string\(outputs\('\w+'\)\)\)\),3\),4\)),"
+                r"div\(mul\(length\(base64\(string\(outputs\('\w+'\)\?\['AlarmPayload'\]\)\)\),3\),4\)\)",
+                r"\1", post["body"])
+            if count != 3:
+                raise SystemExit("mutation did not apply: copy")
+        elif kind == "threshold at 1,000,000":
+            post["body"] = change(change(change(post["body"], ",300000)", ",1000000)"), ",750000)", ",1000000)"),
+                                  ",900000)", ",1000000)")
+        elif kind == "object not stringified":
+            tier["AlarmPayload"] = change(tier["AlarmPayload"],
+                                          "take(string(items('%s')?['alarm_related_assets']),250000)" % loop_of(prefix),
+                                          "items('%s')?['alarm_related_assets']" % loop_of(prefix))
+        elif kind == "rule field dropped":
+            del node[prefix + "_Alarm_Row_Rule_Fields"]["inputs"]["cve_id"]
+        elif kind == "only one path fixed" and name == "Ingest_Alarm_Row":
+            post["body"] = "@createArray(outputs('Compose_Alert_Alarm_Row'))"
+        elif kind == "content guard removed":
+            node[prefix + "_Alarm_Row_Parts"]["inputs"]["content"] = "@items('%s')?['content']" % loop_of(prefix)
+        elif kind == "smallest step skipped":
+            post["body"] = change(post["body"], "outputs('%s_Alarm_Row_30k')))))" % prefix,
+                                  "outputs('%s_Alarm_Row_65k')))))" % prefix)
+
+
+def loop_of(prefix):
+    return "For_Each_Alarm_AlertBacked" if prefix == "Compose_Alert" else "For_Each_Alarm"
+
 
 def run(kind):
-    with tempfile.TemporaryDirectory(prefix=f"alarm-size-{kind}-") as temp:
-        clone=Path(temp)/"repo"
-        subprocess.run(["git","clone","--shared","--quiet",str(REPO),str(clone)],check=True,stdout=subprocess.DEVNULL)
-        for rel in COPIED:
-            dest=clone/rel; dest.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(REPO/rel,dest)
-        mutate(clone,kind)
-        p=subprocess.run(["python3","tests/test_alarm_row_size.py"],cwd=clone,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-        if p.returncode==0: raise SystemExit(f"mutation escaped: {kind}")
-        print(f"caught {kind}")
+    with tempfile.TemporaryDirectory(prefix="alarm-size-") as temp:
+        for path in TEMPLATES:
+            doc = json.loads((REPO / path).read_text(encoding="ascii"))
+            if kind:
+                mutate(doc, kind)
+            target = Path(temp) / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps(doc, ensure_ascii=True), encoding="ascii")
+        return subprocess.run([sys.executable, str(REPO / "tests/test_alarm_row_size.py")],
+                              env=dict(os.environ, ALARM_SIZE_REPO=temp), text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
-with ThreadPoolExecutor(max_workers=3) as pool:
-    futures=[pool.submit(run,k) for k in ("payload","truncate","bytes","tier2")]
-    for f in as_completed(futures): f.result()
-print("Alarm row size mutations: 4/4 caught.")
+
+KINDS = ("copy not counted", "threshold at 1,000,000", "object not stringified", "rule field dropped",
+         "only one path fixed", "content guard removed", "smallest step skipped")
+
+control = run(None)
+if control.returncode != 0:
+    raise SystemExit("unmutated copy fails:\n" + control.stdout)
+with ThreadPoolExecutor(max_workers=2) as pool:
+    for kind, result in zip(KINDS, pool.map(run, KINDS)):
+        if result.returncode == 0 or "ALARM ROW SIZE CHECK FAILED" not in result.stdout:
+            raise SystemExit("mutation escaped: %s\n%s" % (kind, result.stdout[-2000:]))
+        print("caught " + kind)
+print("Alarm row size mutations: %d/%d caught." % (len(KINDS), len(KINDS)))

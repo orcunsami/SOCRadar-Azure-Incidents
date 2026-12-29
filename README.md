@@ -378,20 +378,26 @@ environments that deploy the pieces separately -- see [below](#deploying-playboo
 
 ## What the alarm table keeps
 
-`SOCRadar_Alarms_CL` stores every field that the SOCRadar API returns, unless the alarm exceeds the size limits below. Which fields the API returns depends on SOCRadar permissions. Limit workspace access accordingly.
+`SOCRadar_Alarms_CL` stores every field that the SOCRadar API returns, unless the alarm is large (see the limits below). Which fields the API returns depends on SOCRadar permissions. Limit workspace access accordingly.
 
 | Column | Holds |
 |---|---|
-| `AlarmPayload` | The API object without `alarm_text`; alarms above about 1 MB keep only part of it |
+| `AlarmPayload` | The API object without `alarm_text`; large alarms are shortened |
 | `Content` | The original `content`, shortened when a size limit below applies |
-| `AlarmDetails` | Non-text fields from the API object; alarms above about 1 MB may keep only some of them |
+| `AlarmDetails` | The API object without `alarm_text` and `content`; large alarms are shortened |
 | `AlarmText` | The original `alarm_text`, shortened when a size limit below applies |
 | `ContentRemovedKeys` | Empty for new rows. Kept for existing workspace schemas and historical rows |
-| `ContentTruncated` | Flags original text or JSON values above the 64,000-character warning threshold |
+| `ContentTruncated` | Set on every shortened row, and on any value above 64,000 characters |
 
 Text that looks like a date inside a dynamic column (`Content`, `AlarmDetails`, `AlarmPayload`)
 comes back in ISO 8601 form, for example `2026-12-22T10:00:00.0000000Z`.
-An alarm row above 1,000,000 bytes is shortened before it is sent. The alarm is still written with `ContentTruncated=true`, but some incident details can be missing; open the alarm in SOCRadar for the full data. Azure also clips any single text value above 262,144 bytes.
+Microsoft Sentinel can accept a large row and then silently keep nothing, mostly when an alarm holds long lists of short values. A row is therefore sent whole only while the alarm without `alarm_text` is at most 300,000 bytes and the row plus its second copy of those fields is at most 750,000 bytes. A larger alarm is shortened:
+
+- Large lists and objects are stored as JSON text and cut to 250,000, 65,000 or 30,000 characters (`alarm_text` too, but never below 65,000).
+- Fields that the analytic rules read are copied to the top level of `AlarmPayload`, up to 1,000 characters each.
+- If unknown fields are large, they are stored together in `AlarmPayload.truncated_payload`.
+
+The row is still written with `ContentTruncated=true`; open the alarm in SOCRadar for the full data. A query that reads inside a list or object must use `parse_json()` on a shortened row. In the smallest step, several very large lists in non-Latin text can still exceed what Azure keeps. Azure also clips any single text value above 262,144 bytes.
 Alarms imported before an upgrade have empty `Content` and `AlarmDetails`.
 If your query used `AlarmPayload.alarm_text`, use `AlarmText` instead.
 
