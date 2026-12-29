@@ -8,8 +8,8 @@ permissions:
   contents: read
 
 env:
-  TIP: 9749f5e9e0fb152c2240857770390c9fa44dad6f
-  BASE: 930df48470584d6400b46e63734f06ed34ae4021
+  TIP: 4e3a46b11d3811786d364e6062d7e4459b70aa3b
+  BASE: 88d63ba05778227acd0a1831b6aa5446ba3de892
 
 jobs:
   kql:
@@ -101,7 +101,7 @@ jobs:
           import { execFileSync } from "child_process";
           import * as logger from "./logger.js";
           import "./stringExtenssions.js";
-          const BASE = "930df48470";
+          const BASE = "88d63ba057";
           const STATUS = { A: "added", M: "modified", D: "removed" };
           export async function GetPRDetails() {
             return { number: 0, head: { ref: "socradar-v303" }, base: { ref: "master" }, title: "SOCRadar 3.0.3", body: "" };
