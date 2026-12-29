@@ -259,7 +259,7 @@ SOCRadar_Alarms_CL
     Type = strcat(AlarmMainType, " / ", AlarmSubType),
     Title,
     Status,
-    SOCRadarLink = strcat("https://platform.socradar.com/app/company/", CompanyId, "/alarm-management?tab=approved&field=alarmId&operator=equals&value=", AlarmId)
+    SOCRadarLink = strcat("https://platform.socradar.com/app/company/", CompanyId, "/alarm-management?tab=", iff(tostring(column_ifexists("AlarmPayload", parse_json("{}"))['is_approved']) =~ "false", "potential", "approved"), "&field=alarmId&operator=equals&value=", AlarmId)
 | order by TimeGenerated desc
 | take 100
 

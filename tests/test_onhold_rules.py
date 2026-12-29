@@ -21,6 +21,12 @@ with open(BASELINE_PATH, encoding="utf-8") as baseline_file:
 FILES = ["azuredeploy.json", "Playbooks/SOCRadar-Alarm-Import/azuredeploy.json"]
 OLD_LINE = '| where toupper(Status) == "OPEN"'
 NEW_LINE = '| where toupper(Status) in ("OPEN", "INVESTIGATING", "PENDING_INFO", "LEGAL_REVIEW", "VENDOR_ASSESSMENT")'
+OLD_ALARM_URL = ('| extend AlarmUrl = strcat("https://platform.socradar.com/app/company/", CompanyId, '
+                 '"/alarm-management?tab=approved&field=alarmId&operator=equals&value=", AlarmId)')
+NEW_ALARM_URL = ('| extend AlarmUrl = strcat("https://platform.socradar.com/app/company/", CompanyId, '
+                 '"/alarm-management?tab=", iff(tostring(column_ifexists("AlarmPayload", '
+                 'parse_json("{}"))[\'is_approved\']) =~ "false", "potential", "approved"), '
+                 '"&field=alarmId&operator=equals&value=", AlarmId)')
 failures = []
 
 
@@ -43,7 +49,7 @@ for rel in FILES:
         continue
     for i, (n, o) in enumerate(zip(now, old)):
         default = render(n, False, False)
-        old_prefix = o.split("| extend MonitoredAsset", 1)[0]
+        old_prefix = o.split("| extend MonitoredAsset", 1)[0].replace(OLD_ALARM_URL, NEW_ALARM_URL)
         new_prefix = default.split("| extend AlarmFields", 1)[0]
         if old_prefix != new_prefix or default.count(OLD_LINE) != 1:
             failures.append(f"{rel} rule {i}: default filtering and classification must match the baseline")

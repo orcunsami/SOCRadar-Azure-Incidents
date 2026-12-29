@@ -23,11 +23,9 @@ SYNC = os.path.join(REPO, "Playbooks", "SOCRadar-Alarm-Sync", "azuredeploy.json"
 IMPORT = os.path.join(REPO, "Playbooks", "SOCRadar-Alarm-Import", "azuredeploy.json")
 
 LABEL_PREFIX = "SOCRadar-Severity-"
-# Rank 0 means "no usable SOCRadar severity", which is what stops the write. INFO has to
-# occupy a rank of its own: it is the most common level the feed produces (20 of 35 alarms in
-# the last 7 days, measured 2026-09-05), and while it sat at 0 an INFO alarm could never have
-# its severity raised, which made the whole feature inert for most of the feed.
-SOCRADAR_RANK = {"CRITICAL": 5, "HIGH": 4, "MEDIUM": 3, "LOW": 2, "INFO": 1, "": 0}
+# Rank 0 means "no usable SOCRadar severity", which is what stops the write. INFO shares LOW's rank: INFO imports as a Low incident, so an unchanged closure is not a raise,
+# while Medium and High still rank above it and are written back.
+SOCRADAR_RANK = {"CRITICAL": 5, "HIGH": 4, "MEDIUM": 3, "LOW": 2, "INFO": 2, "": 0}
 # Microsoft Sentinel's Informational stays at 0 on purpose: it is never written back, because
 # SOCRadar's own lowest level is INFO and lowering is not what this feature does.
 SENTINEL_RANK = {"High": 4, "Medium": 3, "Low": 2, "Informational": 0}
@@ -216,7 +214,7 @@ def check_decision_table():
         ("", "High", False, "an incident with no SOCRadar severity label is left alone"),
         ("LOW", "Informational", False, "Informational is never written back"),
         ("CRITICAL", "Informational", False, "Informational must never reach the API"),
-        ("INFO", "Low", True, "INFO is the most common level in the feed and must be raisable"),
+        ("INFO", "Low", False, "INFO already maps to a Low incident and must not be written back unchanged"),
         ("INFO", "Medium", True, "raising INFO to Medium is allowed"),
         ("INFO", "High", True, "raising INFO to High is allowed"),
         ("INFO", "Informational", False, "equal in meaning, and Informational is never sent"),

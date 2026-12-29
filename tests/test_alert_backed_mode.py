@@ -580,7 +580,9 @@ if root_nested:
         check(query.count("| extend AlarmContent = pack('") == 1 and f"pack('{CONTENT_FIRST[cat]}'," in query,
               f"the Content block of the {cat} rule must lead with {CONTENT_FIRST[cat]}")
         check('strcat("https://platform.socradar.com/app/company/", CompanyId, '
-              '"/alarm-management?tab=approved&field=alarmId&operator=equals&value=", AlarmId)' in query,
+              '"/alarm-management?tab=", iff(tostring(column_ifexists("AlarmPayload", '
+              'parse_json("{}"))[\'is_approved\']) =~ "false", "potential", "approved"), '
+              '"&field=alarmId&operator=equals&value=", AlarmId)' in query,
               "AlarmUrl must open the alarm in the platform (field=alarmId ... value=<id>), the shape Sync parses")
         check("""AlarmFields = iff(gettype(AlarmPayload['content']) == "dictionary", """
               "bag_merge(AlarmPayload['content'], AlarmPayload), AlarmPayload)" in query,

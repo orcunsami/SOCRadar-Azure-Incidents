@@ -756,16 +756,17 @@ With `SyncSeverity=true` the write can only ever raise a severity:
 | HIGH | High | no -- already equal |
 | MEDIUM | High | yes |
 | LOW | Medium / High | yes |
-| INFO | Low / Medium / High | yes |
+| INFO | Low | no -- the imported incident already has the same severity |
+| INFO | Medium / High | yes |
 | any | Informational | no -- never written back |
 | unrecognised severity label | anything | no -- severity is skipped |
 
 Five levels are recognised: CRITICAL, HIGH, MEDIUM, LOW and INFO. Levels outside those five
 carry no rank, so severity write-back is skipped.
 
-Note that on the way in, an INFO alarm becomes a **Low** incident: the import maps CRITICAL and
-HIGH to High, MEDIUM to Medium, and everything else to Low. Microsoft Sentinel's Informational
-is not used.
+On import, an INFO alarm becomes a **Low** incident. Closing it without changing severity does
+not write LOW back to SOCRadar; raising it to Medium or High does. Microsoft Sentinel's
+Informational is not used.
 
 The status mapping in the other direction is fixed:
 

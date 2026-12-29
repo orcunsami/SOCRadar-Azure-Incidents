@@ -27,7 +27,9 @@ DESC_LINK = ("'View in SOCRadar: https://platform.socradar.com/app/company/', pa
              f"'/alarm-management?tab=', if(equals({A}?['is_approved'], false), 'potential', 'approved'), "
              f"'&field=alarmId&operator=equals&value=', {A}?['alarm_id']")
 KQL_LINK = ('strcat("https://platform.socradar.com/app/company/", CompanyId, '
-            '"/alarm-management?tab=approved&field=alarmId&operator=equals&value=", AlarmId)')
+            '"/alarm-management?tab=", iff(tostring('
+            'column_ifexists("AlarmPayload", parse_json("{}"))[\'is_approved\']) =~ "false", '
+            '"potential", "approved"), "&field=alarmId&operator=equals&value=", AlarmId)')
 URL = "string(coalesce(item()?['properties']?['url'], ''))"
 FIRST = "string(first(body('Filter_Alarm_Url_Entities'))?['properties']?['url'])"
 SYNC_WHERE = (f"@and(equals(item()?['kind'], 'Url'), startsWith({URL}, 'https://platform.socradar.com/'), "
@@ -74,11 +76,36 @@ def find(o, name):
 for rel in ["azuredeploy.json", "Playbooks/SOCRadar-Alarm-Import/azuredeploy.json"]:
     s = read(rel)
     check(s.count(DESC_LINK) == 1, f"{rel}: description link missing or changed")
-    check(s.count(KQL_LINK.replace('"', '\\"')) == 5,
+    kql_link_arm = KQL_LINK.replace("['is_approved']", "[''is_approved'']")
+    check(s.count(kql_link_arm.replace('"', '\\"')) == 5,
           f"{rel}: each of the five alert-backed rules must carry the AlarmUrl link")
 
 for rel in ["socradar-kql-queries.kql", "Analytic Rules/SOCRadarCriticalAlarmDetection.yaml"]:
-    check(read(rel).count(KQL_LINK) == 1, f"{rel}: alarm link missing or changed")
+    query = read(rel)
+    check(query.count(KQL_LINK) == 1, f"{rel}: alarm link missing or changed")
+    check('column_ifexists("AlarmPayload", parse_json("{}"))[\'is_approved\']' in query,
+          f"{rel}: approval lookup must survive old DCR schemas and use the retained payload field")
+
+
+def approval_tab(value="missing"):
+    # The shortened payload retains top-level keys and only removes alarm_text.
+    if value is None or value == "missing":
+        return "approved"
+    return "potential" if str(value).lower() == "false" else "approved"
+
+
+for value, want in [(False, "potential"), (True, "approved"), (None, "approved"), ("missing", "approved")]:
+    check(approval_tab(value) == want, f"small row approval {value!r} must use {want}")
+    check(approval_tab(value) == want, f"shortened row approval {value!r} must use {want}")
+
+for rel in ["azuredeploy.json", "Playbooks/SOCRadar-Alarm-Import/azuredeploy.json"]:
+    source = read(rel)
+    check("removeProperty(items('For_Each_Alarm'), 'alarm_text')" in source,
+          f"{rel}: small and shortened rows must retain the API is_approved payload field")
+    check("'row_shortened': true" in source or '"row_shortened": true' in source,
+          f"{rel}: shortened row path is not covered")
+    check("removeProperty(items('For_Each_Alarm'), 'is_approved')" not in source,
+          f"{rel}: shortened row path must not drop is_approved")
 
 syncs = []
 for rel in ["azuredeploy.json", "Playbooks/SOCRadar-Alarm-Sync/azuredeploy.json"]:

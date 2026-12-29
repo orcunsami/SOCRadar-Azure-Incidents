@@ -587,7 +587,7 @@
                                                             "Succeeded"
                                                         ]
                                                     },
-                                                    "inputs": "@if(equals(outputs('Resolve_SOCRadar_Severity'), 'CRITICAL'), 5, if(equals(outputs('Resolve_SOCRadar_Severity'), 'HIGH'), 4, if(equals(outputs('Resolve_SOCRadar_Severity'), 'MEDIUM'), 3, if(equals(outputs('Resolve_SOCRadar_Severity'), 'LOW'), 2, if(equals(outputs('Resolve_SOCRadar_Severity'), 'INFO'), 1, 0)))))"
+                                                    "inputs": "@if(equals(outputs('Resolve_SOCRadar_Severity'), 'CRITICAL'), 5, if(equals(outputs('Resolve_SOCRadar_Severity'), 'HIGH'), 4, if(equals(outputs('Resolve_SOCRadar_Severity'), 'MEDIUM'), 3, if(equals(outputs('Resolve_SOCRadar_Severity'), 'LOW'), 2, if(equals(outputs('Resolve_SOCRadar_Severity'), 'INFO'), 2, 0)))))"
                                                 },
                                                 "Rank_Sentinel_Severity": {
                                                     "type": "Compose",
