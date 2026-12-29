@@ -104,7 +104,7 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Info",
-              "text": "Keep the current schedule. New setups check every few minutes. Existing daily schedules can stay.\nEvery few minutes. Replaces any daily schedule with checks at the polling interval.\nDaily. Checks every five minutes during the chosen hour. By default, Import skips alarms that SOCRadar reports as closed when it checks."
+              "text": "Keep the current schedule. New setups check every few minutes. Existing daily schedules can stay.\nEvery few minutes. Replaces any daily schedule with checks at the polling interval.\nDaily. Checks every five minutes during the chosen hour. Every check uses the alarm statuses you choose in the next step."
             }
           },
           {
