@@ -449,6 +449,8 @@ with the time the run *started*:
 - The first run at or after 09:00 UTC each day, when the checkpoint does not yet cover the last
   5 days, reads at least 7200 minutes. If that run is capped, its window stays in place and the
   completed scan is not repeated that day. Nothing exposes this as a parameter.
+  So a new install also receives alarms up to 5 days old, even when `InitialLookbackMinutes` is
+  shorter; this can start on the second run if the first run was capped.
 - A completed run writes the row after every page is read. A capped run records its window start
   and a boolean `Capped` value; follow-up runs continue from that start, with the lookback capped at 525,600 minutes (365 days).
 - An 11-page scan took 33m58s on 28 Dec 2026. Runs do not overlap (`SingleInstance`), so alarms arriving during a run wait for the next run. At the 16-alarm cap, the run stops paging and the next run resumes the same window. On 28 Dec 2026, a 100-alarm page took about 3 minutes; capped runs writing 16 alarms took 4m11s-5m40s.
