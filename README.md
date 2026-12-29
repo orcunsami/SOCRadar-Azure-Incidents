@@ -393,11 +393,11 @@ Text that looks like a date inside a dynamic column (`Content`, `AlarmDetails`, 
 comes back in ISO 8601 form, for example `2026-12-22T10:00:00.0000000Z`.
 Microsoft Sentinel can accept a large row and then silently keep nothing, mostly when an alarm holds long lists of short values. A row is therefore sent whole only while the alarm without `alarm_text` is at most 300,000 bytes and the row plus its second copy of those fields is at most 750,000 bytes. A larger alarm is shortened:
 
-- Large lists and objects are stored as JSON text and cut to 250,000, 65,000 or 30,000 characters (`alarm_text` too, but never below 65,000).
+- Large lists and objects are stored as JSON text and cut to 250,000 or 65,000 characters (`alarm_text` too). The smallest step cuts `content` to 15,000 characters, every other large list or object to 5,000, `truncated_payload` to 10,000 and titles to 1,000, and keeps up to 65,000 of `alarm_text`, so that it also fits text in non-Latin scripts.
 - Fields that the analytic rules read are copied to the top level of `AlarmPayload`, up to 1,000 characters each.
 - If unknown fields are large, they are stored together in `AlarmPayload.truncated_payload`.
 
-The row is still written with `ContentTruncated=true`; open the alarm in SOCRadar for the full data. A query that reads inside a list or object must use `parse_json()` on a shortened row. In the smallest step, several very large lists in non-Latin text can still exceed what Azure keeps. Azure also clips any single text value above 262,144 bytes.
+The row is still written with `ContentTruncated=true`; open the alarm in SOCRadar for the full data. A query that reads inside a list or object must use `parse_json()` on a shortened row. Azure also clips any single text value above 262,144 bytes.
 An alert description shows only the first 200 entries of a large list and the first 200 keys of a large object; see the alarm table or SOCRadar for the rest.
 
 Alarms imported before an upgrade have empty `Content` and `AlarmDetails`.

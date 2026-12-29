@@ -66,6 +66,10 @@ def mutate(doc, kind):
         elif kind == "marker lost in one step":
             tier65 = node[prefix + "_Alarm_Row_65k"]["inputs"]
             tier65["AlarmPayload"] = "@removeProperty(%s, 'row_shortened')" % tier65["AlarmPayload"][1:]
+        elif kind == "smallest step cuts too long":
+            tier30 = node[prefix + "_Alarm_Row_30k"]["inputs"]
+            tier30["AlarmPayload"] = change(change(tier30["AlarmPayload"], "),5000),take(", "),10000),take("),
+                                            ",5000),items(", ",10000),items(")
         elif kind == "smallest step skipped":
             post["body"] = change(post["body"], "outputs('%s_Alarm_Row_30k')))))" % prefix,
                                   "outputs('%s_Alarm_Row_65k')))))" % prefix)
@@ -100,7 +104,7 @@ def run(kind):
 
 KINDS = ("copy not counted", "threshold at 1,000,000", "object not stringified", "rule field dropped",
          "only one path fixed", "content guard removed", "smallest step skipped",
-         "marker lost in one step", "DCR ignores the marker")
+         "marker lost in one step", "DCR ignores the marker", "smallest step cuts too long")
 
 control = run(None)
 if control.returncode != 0:

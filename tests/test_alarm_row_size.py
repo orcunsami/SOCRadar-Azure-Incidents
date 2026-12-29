@@ -121,6 +121,16 @@ def cases(merged):
     # Two long CJK lists and a long text: shortened, yet every value stays under the DCR's 64,000.
     yield "cjk-unflagged", alarm(content=dict(values), alarm_text="\u6f22" * 64_000,
                                  alarm_related_assets=["\u6f22" * 100] * 700, history=["\u6f22" * 100] * 700)
+    # Every big field, every rule field and both titles full at once, at the worst bytes per character.
+    for tag, unit in (("cjk", "\u6f22"), ("quotes", "\\\"")):
+        big = [unit * 100] * (70_000 // (100 * len(unit)))
+        worst = alarm(content=dict({f: unit * (1000 // len(unit)) for f in merged}, rows=big),
+                      alarm_text=unit * (65_000 // len(unit)), alarm_asset=unit * 600,
+                      alarm_type_details={k: unit * 3000 for k in
+                                          ("alarm_main_type", "alarm_sub_type", "alarm_generic_title")},
+                      **{f: big for f in RELATED + ("history", "notes", "extra", "alarm_assignees",
+                                                    "alarm_response")})
+        yield tag + "-everything", worst
     yield "big-rule-values", alarm(content={f: ["v" * 100] * 4000 for f in sorted(merged)[:3]})
 
 
@@ -171,7 +181,8 @@ for path in TEMPLATES:
                 want = logicapp_eval.text(value)[:1000]
                 check(logicapp_eval.text(fields.get(field))[:1000] == want, "%s: rule field %s lost" % (label, field))
             for field in ("alarm_asset", "tags"):
-                check(payload.get(field) == item[field], "%s: %s lost" % (label, field))
+                check(logicapp_eval.text(payload.get(field))[:1000] == logicapp_eval.text(item[field])[:1000],
+                      "%s: %s lost" % (label, field))
             for field in RELATED:
                 if item.get(field):
                     check(bool(payload.get(field)), "%s: rule input %s lost" % (label, field))
