@@ -31,7 +31,7 @@ KQL_WORDS = {
     "take", "limit", "top", "sort", "order", "asc", "desc", "distinct",
     "count", "countif", "dcount", "sum", "avg", "min", "max", "make_set",
     "make_list", "ago", "now", "toscalar", "tostring", "toint", "tolong",
-    "todouble", "todatetime", "todynamic", "round", "strcat", "extract",
+    "todouble", "todatetime", "todynamic", "column_ifexists", "round", "strcat", "extract",
     "extract_all", "split", "substring", "isnotempty", "isempty", "isnull",
     "isnotnull", "coalesce", "iff", "iif", "case", "bin", "parse_json",
     "array_length", "materialize", "datetime", "timespan", "true", "false",
