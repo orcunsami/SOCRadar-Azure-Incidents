@@ -131,6 +131,11 @@ def cases(merged):
                       **{f: big for f in RELATED + ("history", "notes", "extra", "alarm_assignees",
                                                     "alarm_response")})
         yield tag + "-everything", worst
+    # A rule field on both levels: content wins, as in the rule query.
+    yield "both-levels", alarm(content=dict(values, rows=fill(400_000, short)), **{f: "top-" + f for f in merged})
+    # Lands in the 65,000 step with one related field small enough to slip through as an object.
+    yield "middle-step", alarm(content=dict(values), alarm_related_assets=fill(475_000, short),
+                               history=fill(475_000, short), alarm_related_entities=fill(200_000, short))
     yield "big-rule-values", alarm(content={f: ["v" * 100] * 4000 for f in sorted(merged)[:3]})
 
 
@@ -172,6 +177,11 @@ for path in TEMPLATES:
             check(2 * sum(byte_len(v) for v in containers) <= 600_000,
                   "%s: shortened row still carries large objects" % label)
             content = payload.get("content")
+            check(row["AlarmText"] in (item["alarm_text"][:250_000], item["alarm_text"][:65_000]),
+                  label + ": alarm_text is cut to 250,000 or 65,000 characters, never further")
+            for field in RELATED + ("history", "notes", "extra", "alarm_assignees", "alarm_response"):
+                if len(logicapp_eval.text(item.get(field))) > 20_000:
+                    check(isinstance(payload.get(field), str), "%s: large %s is still an object" % (label, field))
             source = item.get("content") if isinstance(item.get("content"), dict) else {}
             fields = dict(payload, **(content if isinstance(content, dict) else {}))
             for field in sorted(merged):

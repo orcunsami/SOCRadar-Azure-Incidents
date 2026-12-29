@@ -66,6 +66,19 @@ def mutate(doc, kind):
         elif kind == "marker lost in one step":
             tier65 = node[prefix + "_Alarm_Row_65k"]["inputs"]
             tier65["AlarmPayload"] = "@removeProperty(%s, 'row_shortened')" % tier65["AlarmPayload"][1:]
+        elif kind == "top level beats content":
+            fields = node[prefix + "_Alarm_Row_Rule_Fields"]["inputs"]
+            content = "outputs('%s_Alarm_Row_Parts')?['content']?['cve_id']" % prefix
+            top = "items('%s')?['cve_id']" % loop_of(prefix)
+            fields["cve_id"] = change(fields["cve_id"], "coalesce(%s, %s)" % (content, top),
+                                      "coalesce(%s, %s)" % (top, content))
+        elif kind == "related object kept in the middle step":
+            tier65 = node[prefix + "_Alarm_Row_65k"]["inputs"]
+            item = "items('%s')?['alarm_related_entities']" % loop_of(prefix)
+            tier65["AlarmPayload"] = change(tier65["AlarmPayload"], "take(string(%s),65000)" % item, item)
+        elif kind == "text cut to 1,000 in the smallest step":
+            tier30 = node[prefix + "_Alarm_Row_30k"]["inputs"]
+            tier30["AlarmText"] = change(tier30["AlarmText"], "65000", "1000")
         elif kind == "smallest step cuts too long":
             tier30 = node[prefix + "_Alarm_Row_30k"]["inputs"]
             tier30["AlarmPayload"] = change(change(tier30["AlarmPayload"], "),5000),take(", "),10000),take("),
@@ -104,7 +117,9 @@ def run(kind):
 
 KINDS = ("copy not counted", "threshold at 1,000,000", "object not stringified", "rule field dropped",
          "only one path fixed", "content guard removed", "smallest step skipped",
-         "marker lost in one step", "DCR ignores the marker", "smallest step cuts too long")
+         "marker lost in one step", "DCR ignores the marker", "top level beats content",
+         "related object kept in the middle step", "text cut to 1,000 in the smallest step",
+         "smallest step cuts too long")
 
 control = run(None)
 if control.returncode != 0:
