@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The query that extracts indicators carries the alarm in its own text, so its size must be bounded.
 
-Azure answered 400 for alarms of about 950,000 bytes and accepted 300,000. The template's own
+Azure accepted 750,000 bytes and answered 400 "Request entity too large" for 800,000 (measured). The template's own
 expression runs here; the queries' own patterns run on the text that Kusto would decode.
 """
 import base64
@@ -21,8 +21,8 @@ QUERIES = {
     "Run_AlertBacked_IoC_Regex_Query": "Compose_AlertBacked_IoC_Source",
     "BF_Run_IoC_Regex_Query": "BF_Compose_IoC_Source",
 }
-# 300,000 bytes in base64, the largest size seen to work, plus the marker.
-LIMIT = 400_000 + 16
+# 700,000 bytes in base64, plus the marker. The rest of the query needs about 3,000 more.
+LIMIT = 933_336 + 16
 failures = []
 checks = 0
 
@@ -66,12 +66,12 @@ FIRST = "first-domain.com 192.0.2.7 https://first.example.com/a "
 SMALL = {
     "short": FIRST + "text",
     "unicode": FIRST + "\u6f22\u5b57 \u00fc" * 100,
-    "just under": FIRST + "x " * ((300_000 - len(FIRST)) // 2),
+    "just under": FIRST + "x " * ((700_000 - len(FIRST)) // 2),
 }
 LARGE = {
     "ascii 950k": FIRST + '{"user":"u1","v":"abc"},' * 40_000,
-    "ascii just over": FIRST + "x " * 150_000,
-    "some accents": FIRST + "abcdefgh \u00fc" * 60_000,
+    "ascii just over": FIRST + "x " * 350_000,
+    "some accents": FIRST + "abcdefgh \u00fc" * 90_000,
     "cjk": FIRST + "\u6f22\u5b57 " * 300_000,
 }
 
@@ -91,11 +91,11 @@ for path in TEMPLATES:
             check(size <= LIMIT, "%s%s: %d base64 characters in the query" % (label, name, size))
             check("first-domain.com" in domains(query, raw) and "https://first.example.com/a" in urls(query, raw),
                   label + name + ": an indicator at the start is lost")
-            check(source.startswith(raw) and len(raw) > 99_000, label + name + ": searched text is not the start of the alarm")
+            check(source.startswith(raw) and len(raw) > 229_000, label + name + ": searched text is not the start of the alarm")
         # The cut lands inside each of these: "evil-domain.com" must not become "evil-domain.co".
         for tail in ("evil-domain.com.example.net", "https://evil.example.com/path/to/page"):
             for offset in range(1, len(tail)):
-                source = (FIRST + "x " * 130_000)[:250_000 - offset - 1] + " " + tail + " y" * 50_000
+                source = (FIRST + "x " * 310_000)[:600_000 - offset - 1] + " " + tail + " y" * 60_000
                 raw = searched(query, source_name, source)[1]
                 check(domains(query, raw) <= {"first-domain.com"} and urls(query, raw) == {"https://first.example.com/a"},
                       "%scut at %d of %s left a wrong indicator" % (label, offset, tail))

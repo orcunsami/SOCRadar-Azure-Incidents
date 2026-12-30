@@ -9,10 +9,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES = ("azuredeploy.json", "Playbooks/SOCRadar-Alarm-Import/azuredeploy.json")
 CASES = [
-    ("limit raised", "),400000),outputs(", "),4000000),outputs("),
-    ("every alarm cut", "),400000),outputs(", "),40),outputs("),
-    ("non-Latin text cut too late", ",250000,100000)", ",250000,250000)"),
-    ("non-Latin text cut away", ",250000,100000)", ",250000,100)"),
+    ("limit raised", "),933336),outputs(", "),4000000),outputs("),
+    ("every alarm cut", "),933336),outputs(", "),40),outputs("),
+    ("non-Latin text cut too late", ",600000,230000)", ",600000,600000)"),
+    ("non-Latin text cut away", ",600000,230000)", ",600000,100)"),
     ("cut word kept", " | extend raw = replace_regex(raw, @'[^\\\\s\\\"]*#cut#$', '')", ""),
 ]
 
