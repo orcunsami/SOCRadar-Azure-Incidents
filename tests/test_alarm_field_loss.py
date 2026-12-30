@@ -125,7 +125,9 @@ for rel in (ROOT, IMPORT):
     for action, loop in (("Log_Enrichment_Failure", "For_Each_Alarm"), ("Log_Audit_Event", "For_Each_Alarm"),
                          ("Log_Alarm_Ingested_Event", "For_Each_Alarm_AlertBacked")):
         row = found[action]["inputs"]["body"][0]
-        check(row.get("FullAlarmJson") == f"@items('{loop}')", f"{rel}: {action} must send the full API object to audit")
+        copy = row.get("FullAlarmJson", "")  # test_alarm_row_size.py runs this expression
+        check(copy.startswith("@if(greater(") and ", 600000), " in copy and copy.endswith(f", items('{loop}'))"),
+              f"{rel}: {action} must send the full API object to audit unless it is above 600,000 bytes")
 
 if failures:
     print("ALARM FIELD LOSS CHECK FAILED")
