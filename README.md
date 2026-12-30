@@ -60,7 +60,7 @@ flowchart LR
 - It needs an API key with the **IOC Enrichment** entitlement. If this is not your company key, enter it as **IOC Enrichment API key** (`SocradarIocApiKey`). Contact integration@socradar.io to get one.
 - Each answered lookup uses one SOCRadar API credit. `IocMaxIndicators` (default `20`) is the limit per incident.
 - Indicators below `IocRiskScoreThreshold` (default `0`) are listed only in the summary comment.
-- Only open SOCRadar incidents from the last hour are looked up. Each one gets the tag `SOCRadar-IOC-Enriched` and is looked up once. A failed lookup is not repeated; the summary comment lists it. To try again, run the playbook by hand.
+- Only open SOCRadar incidents from the last hour are looked up. Each one gets the tag `SOCRadar-IOC-Enriched` and is looked up once. If Azure throttles the tag write, the playbook tries again every 5 minutes until the incident is one hour old. A failed lookup is not repeated; the summary comment lists it. To try again, run the playbook by hand.
 - HTTP 402 in the run history means the key has no entitlement or no credit.
 
 To add it later, deploy again with the same values and select **Yes**. To stop it, disable the **SOCRadar-IOC-Enrichment** Logic App. Selecting **No** in a later deployment does not remove it.

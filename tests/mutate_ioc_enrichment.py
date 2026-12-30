@@ -46,6 +46,10 @@ CASES = [
     ("other products' incidents are tagged", PLAYBOOK, lambda d: swap(flow(d)["actions"]["Tag_If_Needed"]["expression"]["and"][0]["equals"], 0, "[SOCRadar]", "")),
     ("a text in brackets that ARM reads as an expression", PLAYBOOK, lambda d: flow(d)["actions"]["Incident_Id"].update(inputs="[SOCRadar]")),
     ("lookups start before the stop check", PLAYBOOK, lambda d: flow(d)["actions"]["Init_Pending"].update(runAfter={})),
+    ("a throttled tag write goes on to the lookups", PLAYBOOK, lambda d: swap(flow(d)["actions"]["Stop_If_Not_Tagged"]["expression"]["and"][0]["equals"], 0, "'Succeeded'", "'Failed'")),
+    ("a throttled tag write ends quietly", PLAYBOOK, lambda d: flow(d)["actions"]["Stop_If_Not_Tagged"]["actions"]["If_Another_Run_Has_It"]["expression"]["or"][0]["equals"].__setitem__(1, 429)),
+    ("untagged incidents never start again", PLAYBOOK, lambda d: timer(d)["conditions"][0].update(expression="@not(contains(string(triggerBody()?['properties']?['labels']), 'SOCRadar'))")),
+    ("one check a day", PLAYBOOK, lambda d: timer(d)["recurrence"].update(frequency="Day", interval=1)),
     ("incident entities ignored", PLAYBOOK, lambda d: swap(flow(d)["actions"]["Filter_Platform_Links"]["inputs"], "from", "body('Read_Entities')?['entities']", "null")),
 ]
 

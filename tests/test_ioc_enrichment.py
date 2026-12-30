@@ -7,6 +7,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import logicapp_eval  # noqa: E402
+
 ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 TAG = "SOCRadar-IOC-Enriched"
 failures = []
@@ -92,6 +95,42 @@ body = actions["Tag_If_Needed"]["actions"]["Tag_Incident"]["inputs"]["body"]
 check(body.get("etag") == "@body('Read_Incident')?['etag']", "the tag write must carry the etag")
 check(TAG in body["properties"] and "union(" in body["properties"], "the tag must be added to the existing labels")
 check("body('Read_Entities')?['entities']" in actions["Filter_Platform_Links"]["inputs"]["from"], "timer runs must use the incident entities")
+
+
+def timer_run(labels, read_status, tag_code):
+    """Evaluate one timer run on one incident. Returns (started, how it ended, tag stored)."""
+    incident = {"id": "/i", "properties": {"title": "[SOCRadar] #7 - T", "labels": [{"labelName": n} for n in labels]}}
+    context = {"triggerBody": incident, "body": {"Read_Incident": incident if read_status == "Succeeded" else None},
+               "actions": {"Read_Incident": {"status": read_status}, "Tag_Incident": None}}
+    if not all(logicapp_eval.evaluate(c["expression"], context) for c in timer.get("conditions", [])):
+        return False, None, False
+    if logicapp_eval.condition(actions["Stop_If_Already_Enriched"]["expression"], context):
+        return True, "Cancelled", False
+    stored = False
+    if logicapp_eval.condition(actions["Tag_If_Needed"]["expression"], context):
+        stored = tag_code == 200
+        context["actions"]["Tag_Incident"] = {"status": "Succeeded" if stored else "Failed", "outputs": {"statusCode": tag_code}}
+    stop = actions["Stop_If_Not_Tagged"]
+    if logicapp_eval.condition(stop["expression"], context):
+        inner = stop["actions"].get("If_Another_Run_Has_It")
+        if inner:
+            branch = inner if logicapp_eval.condition(inner["expression"], context) else inner["else"]
+            return True, next(iter(branch["actions"].values()))["inputs"]["runStatus"], stored
+    return True, "looked up", stored
+
+
+# Azure answers 429: the run ends before any lookup, the incident keeps no tag, so the next check starts it again.
+if timer.get("conditions") and "etag" in body:
+    for read_status, tag_code in (("Succeeded", 429), ("Succeeded", 503), ("Failed", None)):
+        check(timer_run(["SOCRadar"], read_status, tag_code) == (True, "Failed", False),
+              f"read {read_status}, tag {tag_code}: the run must fail without a tag or a lookup")
+    check(timer_run(["SOCRadar"], "Succeeded", 412) == (True, "Cancelled", False), "a lost race must end quietly")
+    check(timer_run(["SOCRadar"], "Succeeded", 200) == (True, "looked up", True), "an untagged incident must be looked up by a later check")
+    check(timer_run(["SOCRadar", TAG], "Succeeded", 200)[0] is False, "a tagged incident must not start again")
+# The checks go on until the incident is an hour old: 12 of them, one every 5 minutes.
+check(timer.get("type") == "Http" and timer.get("recurrence") == {"frequency": "Minute", "interval": 5}, "the check runs every 5 minutes")
+since = logicapp_eval.evaluate(query["$filter"], {"now": "2026-01-01T12:00:00Z"})
+check("properties/createdTimeUtc ge 2026-01-01T11:00:00Z" in since, "an incident must stay in reach for one hour")
 
 if failures:
     for line in failures:

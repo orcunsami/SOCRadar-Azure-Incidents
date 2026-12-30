@@ -90,7 +90,7 @@ def run(tree, context):
     if name == "if":
         return run(args[1] if run(args[0], context) else args[2], context)
     values = [run(a, context) for a in args]
-    if name in ("outputs", "items", "variables", "parameters", "body"):
+    if name in ("outputs", "items", "variables", "parameters", "body", "actions"):
         return context[name][values[0]]
     if name == "coalesce":
         return next((v for v in values if v is not None), None)
@@ -118,13 +118,17 @@ def run(tree, context):
         "substring": lambda a, start, size: a[start:start + size],
         "skip": lambda a, n: a[n:],
         "union": lambda a, b: {**a, **b} if isinstance(a, dict) else a + [v for v in b if v not in a],
+        "addMinutes": lambda stamp, n, _format: (datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+                                                 + datetime.timedelta(minutes=n)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "mod": lambda a, b: a % b,
         "ticks": ticks,
         "startsWith": lambda a, b: a.startswith(b),
         "endsWith": lambda a, b: a.endswith(b),
         "setProperty": lambda o, k, v: {**o, k: v},
         "removeProperty": lambda o, k: {x: y for x, y in o.items() if x != k},
-        "utcNow": lambda: context.get("now", "2026-01-01T00:00:00Z"),
+        "contains": lambda a, b: b in a,
+        "triggerBody": lambda: context["triggerBody"],
+        "utcNow": lambda *_: context.get("now", "2026-01-01T00:00:00Z"),
     }
     return functions[name](*values)
 
