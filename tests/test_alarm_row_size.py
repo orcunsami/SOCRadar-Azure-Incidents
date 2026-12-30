@@ -123,7 +123,8 @@ def cases(merged):
     yield "cjk-unflagged", alarm(content=dict(values), alarm_text="\u6f22" * 64_000,
                                  alarm_related_assets=["\u6f22" * 100] * 700, history=["\u6f22" * 100] * 700)
     # Every big field, every rule field and both titles full at once, at the worst bytes per character.
-    for tag, unit in (("cjk", "\u6f22"), ("quotes", "\\\"")):
+    # A control character takes 6 bytes in JSON.
+    for tag, unit in (("cjk", "\u6f22"), ("quotes", "\\\""), ("controls", "\x01")):
         big = [unit * 100] * (70_000 // (100 * len(unit)))
         worst = alarm(content=dict({f: unit * (1000 // len(unit)) for f in merged}, rows=big),
                       alarm_text=unit * (65_000 // len(unit)), alarm_asset=unit * 600,
