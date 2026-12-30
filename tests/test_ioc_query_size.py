@@ -44,13 +44,26 @@ def walk(node):
             yield from walk(value)
 
 
+def cut_word(pattern, raw):
+    """replace_regex(raw, pattern, '') for a pattern that is one class, repeated, before the marker at the end."""
+    kind, count = re.fullmatch(r"(\[\^.*\])(\*|\{0,\d+\})#cut#\$", pattern).groups()
+    if not raw.endswith("#cut#"):
+        return raw
+    end = len(raw) - len("#cut#")
+    start = end
+    limit = end if count == "*" else int(count[3:-1])
+    while start and end - start < limit and re.match(kind, raw[start - 1]):
+        start -= 1
+    return raw[:start]
+
+
 def searched(query, source_name, source):
     """(base64 characters in the query, text the patterns run on)"""
     sent = logicapp_eval.evaluate(query, {"outputs": {source_name: source}})
     encoded = re.match(r"print raw = base64_decode_tostring\('([^']*)'\)", sent).group(1)
     raw = base64.b64decode(encoded).decode("utf-8")
     strip = re.search(r"extend raw = replace_regex\(raw, @'(.*?)', ''\)", sent)
-    return len(encoded), re.sub(strip.group(1), "", raw) if strip else raw
+    return len(encoded), cut_word(strip.group(1), raw) if strip else raw
 
 
 def domains(query, raw):
@@ -73,6 +86,8 @@ LARGE = {
     "ascii just over": FIRST + "x " * 350_000,
     "some accents": FIRST + "abcdefgh \u00fc" * 90_000,
     "cjk": FIRST + "\u6f22\u5b57 " * 300_000,
+    "cjk without spaces": FIRST + "\u6f22" * 900_000,
+    "start just over": FIRST + "\u00fc" * 150_000 + "x" * 600_000,
 }
 
 for path in TEMPLATES:
@@ -91,7 +106,21 @@ for path in TEMPLATES:
             check(size <= LIMIT, "%s%s: %d base64 characters in the query" % (label, name, size))
             check("first-domain.com" in domains(query, raw) and "https://first.example.com/a" in urls(query, raw),
                   label + name + ": an indicator at the start is lost")
-            check(source.startswith(raw) and len(raw) > 229_000, label + name + ": searched text is not the start of the alarm")
+            check(source.startswith(raw) and len(raw) >= 228_000, label + name + ": searched text is not the start of the alarm")
+        # JSON text with commas but no spaces keeps everything before the cut.
+        for sep in ("\\", ",", ";", "<"):
+            packed = "".join("site%d.example.com:user%d%s" % (n, n, sep) for n in range(40_000))
+            kept = domains(query, searched(query, source_name, packed)[1])
+            check(len(kept) > 15_000, "%s%r: only %d domains kept in text without spaces" % (label, sep, len(kept)))
+            check(kept <= {"site%d.example.com" % n for n in range(40_000)}, "%s%r: a cut domain was reported" % (label, sep))
+        # In JSON text a line break is backslash + n: "\nevil.com" must not become "nevil.com".
+        content = {"a": "one\nevil.com\r\ntwo.net\tbad.org", "b": "C:\\new.com \\\\readme.net"}
+        item = {"alarm_text": "x", "content": content}
+        compose = next(n[source_name] for n in walk(doc) if isinstance(n.get(source_name), dict))["inputs"]
+        source = logicapp_eval.evaluate(compose, {"items": {"For_Each_Alarm": item, "For_Each_Alarm_AlertBacked": item},
+                                                  "body": {"Fetch_Backfill_Alarm": {"data": [item]}}})
+        check(domains(query, source) == {"evil.com", "two.net", "bad.org", "new.com", "readme.net"},
+              label + "line breaks in the content: %s" % sorted(domains(query, source)))
         # The cut lands inside each of these: "evil-domain.com" must not become "evil-domain.co".
         for tail in ("evil-domain.com.example.net", "https://evil.example.com/path/to/page"):
             for offset in range(1, len(tail)):

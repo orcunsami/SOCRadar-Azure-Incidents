@@ -12,8 +12,13 @@ CASES = [
     ("limit raised", "),933336),outputs(", "),4000000),outputs("),
     ("every alarm cut", "),933336),outputs(", "),40),outputs("),
     ("non-Latin text cut too late", ",600000,230000)", ",600000,600000)"),
+    ("short cut too long", ",600000,230000)", ",600000,240000)"),
+    ("first cut not measured", "600000))),933336)", "600000))),1200000)"),
+    ("only spaces end a word", r"<>,;\\\\]{0,1000}#cut#", "]*#cut#"),
+    ("line break kept", r"'\\n', ' '", r"'\\n', '\\n'"),
+    ("backslash pair not read first", r"'\\\\', ' '", r"'\\\\', '\\\\'"),
     ("non-Latin text cut away", ",600000,230000)", ",600000,100)"),
-    ("cut word kept", " | extend raw = replace_regex(raw, @'[^\\\\s\\\"]*#cut#$', '')", ""),
+    ("cut word kept", r""" | extend raw = replace_regex(raw, @'[^\\s\"<>,;\\\\]{0,1000}#cut#$', '')""", ""),
 ]
 
 missed = 0

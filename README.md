@@ -196,7 +196,7 @@ exist. Deploy into the workspace's own resource group to use alert-backed mode.
 | `SocradarIocApiKey` | empty | API key with the IOC Enrichment entitlement. Empty uses `SocradarApiKey` |
 | `IocMaxIndicators` | `20` | Lookups per incident, 1 to 100 |
 | `IocRiskScoreThreshold` | `0` | Lowest risk score that gets its own comment, 0 to 100 |
-| `EnableAuditLogging` | `true` | Writes audit events to `SOCRadarAuditLog_CL` |
+| `EnableAuditLogging` | `true` | Writes audit events to `SOCRadarAuditLog_CL`. For an alarm above 600,000 bytes, `FullAlarmJson` holds only `alarm_id` and `truncated_payload`, the first 65,000 characters of the alarm as JSON text |
 | `EnableCredentialRule` | `true` | `AlertBacked` only. `false` switches off the rule that raises an incident for every credential and botnet alarm; those alarms get no incident from any rule -- see [The five rules](#the-five-rules) |
 | `DeploySampleAutomationRules` | `false` | `AlertBacked` only. `true` adds two example automation rules to copy from -- see [Sample automation rules](#sample-automation-rules) |
 | `EnableAlarmsTable` | `true` | Stores alarm fields in `SOCRadar_Alarms_CL`. The workbook and three of the five hunting queries need it. Forced on by `IncidentMode=AlertBacked` |
@@ -794,7 +794,7 @@ Defender compatible analytics rules map entities automatically.
 - Entities can take a few minutes to appear after the incident is created.
 - An alarm with more than 700,000 bytes of text and content is searched only in its first 600,000
   characters, or its first 230,000 if those 600,000 characters are themselves over 700,000 bytes
-  (enough non-ASCII letters). Defender compatible mode has the same limit.
+  (enough non-ASCII letters). The word at the cut is left out. Defender compatible mode has the same limit.
 - Enrichment failures never block the import -- the incident and audit log are unaffected.
 
 Set `EnableIoCEnrichment=false` to assign the import identity the selected `SentinelRoleLevel`

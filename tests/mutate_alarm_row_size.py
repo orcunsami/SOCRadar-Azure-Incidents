@@ -95,6 +95,18 @@ def drop_dcr_flag(doc):
                                           " or tostring(AlarmPayload['row_shortened']) =~ 'true'", "")
 
 
+def mutate_audit(doc, old, new):
+    for node in walk(doc):
+        for name in ("Log_Audit_Event", "Log_Enrichment_Failure", "Log_Alarm_Ingested_Event"):
+            if isinstance(node.get(name), dict):
+                row = node[name]["inputs"]["body"][0]
+                row["FullAlarmJson"] = change(row["FullAlarmJson"], old, new)
+
+
+AUDIT_KINDS = {"large audit copy sent whole": ("600000", "600000000"), "audit copy cut too early": ("600000", "60000"),
+               "audit copy cut too long": ("65000", "650000")}
+
+
 def loop_of(prefix):
     return "For_Each_Alarm_AlertBacked" if prefix == "Compose_Alert" else "For_Each_Alarm"
 
@@ -105,6 +117,8 @@ def run(kind):
             doc = json.loads((REPO / path).read_text(encoding="ascii"))
             if kind == "DCR ignores the marker":
                 drop_dcr_flag(doc)
+            elif kind in AUDIT_KINDS:
+                mutate_audit(doc, *AUDIT_KINDS[kind])
             elif kind:
                 mutate(doc, kind)
             target = Path(temp) / path
@@ -115,7 +129,7 @@ def run(kind):
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
 
-KINDS = ("copy not counted", "threshold at 1,000,000", "object not stringified", "rule field dropped",
+KINDS = (*AUDIT_KINDS, "copy not counted", "threshold at 1,000,000", "object not stringified", "rule field dropped",
          "only one path fixed", "content guard removed", "smallest step skipped",
          "marker lost in one step", "DCR ignores the marker", "top level beats content",
          "related object kept in the middle step", "text cut to 1,000 in the smallest step",

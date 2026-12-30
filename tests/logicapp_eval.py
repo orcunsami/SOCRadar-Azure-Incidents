@@ -127,6 +127,8 @@ def run(tree, context):
         "setProperty": lambda o, k, v: {**o, k: v},
         "removeProperty": lambda o, k: {x: y for x, y in o.items() if x != k},
         "contains": lambda a, b: b in a,
+        "replace": lambda a, old, new: a.replace(old, new),
+        "first": lambda a: a[0] if a else None,
         "triggerBody": lambda: context["triggerBody"],
         "utcNow": lambda *_: context.get("now", "2026-01-01T00:00:00Z"),
     }

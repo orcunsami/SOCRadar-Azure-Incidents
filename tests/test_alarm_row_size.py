@@ -17,6 +17,8 @@ REPO = Path(os.environ.get("ALARM_SIZE_REPO", Path(__file__).resolve().parents[1
 TEMPLATES = ("azuredeploy.json", "Playbooks/SOCRadar-Alarm-Import/azuredeploy.json")
 PATHS = {"Ingest_To_Custom_Table": "For_Each_Alarm", "Ingest_Alarm_Row": "For_Each_Alarm_AlertBacked"}
 RELATED = ("alarm_related_assets", "alarm_related_entities", "related_assets", "related_entities")
+AUDIT = {"Log_Audit_Event": "For_Each_Alarm", "Log_Enrichment_Failure": "For_Each_Alarm",
+         "Log_Alarm_Ingested_Event": "For_Each_Alarm_AlertBacked"}
 failures = []
 checks = 0
 
@@ -211,6 +213,23 @@ for path in TEMPLATES:
         row, _ = chain(doc, action, loop, both)
         check(row["AlarmPayload"].get("content") == both["content"] and row["AlarmText"] == both["alarm_text"],
               "%s %s: short list plus long text below both limits stays whole" % (path, action))
+
+    # An audit row over the 1 MB request limit is refused with HTTP 413 and lost.
+    for action, loop in AUDIT.items():
+        rows = [n[action]["inputs"]["body"][0] for n in walk(doc) if isinstance(n.get(action), dict)]
+        check(len(rows) == 1, "%s: expected one %s" % (path, action))
+        large = 0
+        for name, item in cases(merged):
+            label = "%s %s %s" % (path, action, name)
+            full = logicapp_eval.evaluate(rows[0]["FullAlarmJson"], {"items": {loop: item}})
+            check(byte_len(full) <= 610_000, "%s: audit copy is %d bytes" % (label, byte_len(full)))
+            if byte_len(item) <= 600_000:
+                check(full == item, label + ": the audit copy of an alarm that fits was changed")
+            else:
+                large += 1
+                check(full == {"alarm_id": item["alarm_id"], "truncated_payload": logicapp_eval.text(item)[:65_000]},
+                      label + ": the audit copy does not carry the start of the alarm")
+        check(large >= 5, "%s %s: only %d large audit cases ran" % (path, action, large))
 
     for node in walk(doc["resources"]):
         flow = node.get("transformKql")
