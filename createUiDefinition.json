@@ -382,13 +382,150 @@
           {
             "name": "statusSelectionCheck",
             "type": "Microsoft.Common.TextBox",
-            "label": "Select at least one alarm status above.",
+            "label": "Selected alarm statuses",
             "toolTip": "Select at least one alarm status above.",
+            "defaultValue": "None",
             "visible": "[and(not(coalesce(steps('incidentSync').ImportOpen, bool('true'))), not(steps('incidentSync').ImportOnHold), not(steps('incidentSync').ImportClosed), not(coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))))]",
             "constraints": {
               "required": true,
               "regex": "^$",
               "validationMessage": "Select at least one alarm status above."
+            }
+          },
+          {
+            "name": "statusSummaryAll",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Selected alarm statuses",
+            "toolTip": "Shown again on the Review + create page. Use the boxes above to change it.",
+            "defaultValue": "All",
+            "visible": "[coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "All",
+                  "value": "All"
+                }
+              ]
+            }
+          },
+          {
+            "name": "statusSummaryOpen",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Selected alarm statuses",
+            "toolTip": "Shown again on the Review + create page. Use the boxes above to change it.",
+            "defaultValue": "Open",
+            "visible": "[and(not(coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))), coalesce(steps('incidentSync').ImportOpen, bool('true')), not(coalesce(steps('incidentSync').ImportOnHold, bool('false'))), not(coalesce(steps('incidentSync').ImportClosed, bool('false'))))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Open",
+                  "value": "Open"
+                }
+              ]
+            }
+          },
+          {
+            "name": "statusSummaryOnHold",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Selected alarm statuses",
+            "toolTip": "Shown again on the Review + create page. Use the boxes above to change it.",
+            "defaultValue": "On hold",
+            "visible": "[and(not(coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))), not(coalesce(steps('incidentSync').ImportOpen, bool('true'))), coalesce(steps('incidentSync').ImportOnHold, bool('false')), not(coalesce(steps('incidentSync').ImportClosed, bool('false'))))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "On hold",
+                  "value": "On hold"
+                }
+              ]
+            }
+          },
+          {
+            "name": "statusSummaryOpenOnHold",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Selected alarm statuses",
+            "toolTip": "Shown again on the Review + create page. Use the boxes above to change it.",
+            "defaultValue": "Open, On hold",
+            "visible": "[and(not(coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))), coalesce(steps('incidentSync').ImportOpen, bool('true')), coalesce(steps('incidentSync').ImportOnHold, bool('false')), not(coalesce(steps('incidentSync').ImportClosed, bool('false'))))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Open, On hold",
+                  "value": "Open, On hold"
+                }
+              ]
+            }
+          },
+          {
+            "name": "statusSummaryClosed",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Selected alarm statuses",
+            "toolTip": "Shown again on the Review + create page. Use the boxes above to change it.",
+            "defaultValue": "Closed",
+            "visible": "[and(not(coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))), not(coalesce(steps('incidentSync').ImportOpen, bool('true'))), not(coalesce(steps('incidentSync').ImportOnHold, bool('false'))), coalesce(steps('incidentSync').ImportClosed, bool('false')))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Closed",
+                  "value": "Closed"
+                }
+              ]
+            }
+          },
+          {
+            "name": "statusSummaryOpenClosed",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Selected alarm statuses",
+            "toolTip": "Shown again on the Review + create page. Use the boxes above to change it.",
+            "defaultValue": "Open, Closed",
+            "visible": "[and(not(coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))), coalesce(steps('incidentSync').ImportOpen, bool('true')), not(coalesce(steps('incidentSync').ImportOnHold, bool('false'))), coalesce(steps('incidentSync').ImportClosed, bool('false')))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Open, Closed",
+                  "value": "Open, Closed"
+                }
+              ]
+            }
+          },
+          {
+            "name": "statusSummaryOnHoldClosed",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Selected alarm statuses",
+            "toolTip": "Shown again on the Review + create page. Use the boxes above to change it.",
+            "defaultValue": "On hold, Closed",
+            "visible": "[and(not(coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))), not(coalesce(steps('incidentSync').ImportOpen, bool('true'))), coalesce(steps('incidentSync').ImportOnHold, bool('false')), coalesce(steps('incidentSync').ImportClosed, bool('false')))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "On hold, Closed",
+                  "value": "On hold, Closed"
+                }
+              ]
+            }
+          },
+          {
+            "name": "statusSummaryOpenOnHoldClosed",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Selected alarm statuses",
+            "toolTip": "Shown again on the Review + create page. Use the boxes above to change it.",
+            "defaultValue": "Open, On hold, Closed",
+            "visible": "[and(not(coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))), coalesce(steps('incidentSync').ImportOpen, bool('true')), coalesce(steps('incidentSync').ImportOnHold, bool('false')), coalesce(steps('incidentSync').ImportClosed, bool('false')))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Open, On hold, Closed",
+                  "value": "Open, On hold, Closed"
+                }
+              ]
             }
           },
           {
@@ -522,12 +659,12 @@
             "type": "Microsoft.Common.DropDown",
             "label": "Extract entities",
             "toolTip": "In Direct (Microsoft Sentinel only), add IP, domain and URL entities to incidents through bookmarks. Import needs Microsoft Sentinel Contributor. Defender compatible analytics rules map entities automatically.",
-            "defaultValue": "Yes",
+            "defaultValue": "Yes (gives Import the Contributor role)",
             "constraints": {
               "required": true,
               "allowedValues": [
                 {
-                  "label": "Yes",
+                  "label": "Yes (gives Import the Contributor role)",
                   "value": "true"
                 },
                 {

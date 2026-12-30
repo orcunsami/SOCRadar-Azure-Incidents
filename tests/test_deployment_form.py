@@ -10,6 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 EXCLUDED = {"_triggerStartTime"}
 # Controls that exist only to hold the wizard on an invalid selection; they feed no parameter.
 HELPERS = {"statusSelectionCheck"}
+# Check boxes are missing from the Review + create page; one of these one-choice lists repeats the selection there.
+SUMMARY = "statusSummary"
+SUMMARY_LABEL = "Selected alarm statuses"
 INDIVIDUAL_STATUSES = {"ImportOpen", "ImportOnHold", "ImportClosed"}
 ALL_STATUS_REFERENCE = "coalesce(steps('incidentSync').ImportAllStatuses, bool('true'))"
 DIRECT_MODE = "equals(steps('incidentSync').IncidentMode, 'Direct')"
@@ -57,6 +60,33 @@ def check_helper_visibility(name, expression, step, elements):
         values = dict(zip(statuses, state))
         expected = not any(defaults[status] if value is None else value for status, value in values.items())
         assert eval(translated, functions, {"values": values}) == expected, f"{name}: visibility wrong for {values}"
+
+
+def check_status_summary(step, elements):
+    """Exactly one row is visible in every state and it names the statuses that reach ARM."""
+    rows = [c for c in elements if c["name"].startswith(SUMMARY)]
+    assert len(rows) == 8, f"expected 8 status summary rows, found {len(rows)}"
+    for row in rows:
+        options = row["constraints"]["allowedValues"]
+        assert row["type"] == "Microsoft.Common.DropDown" and row["label"] == SUMMARY_LABEL, f"{row['name']}: wrong control"
+        assert len(options) == 1 and options[0]["label"] == row["defaultValue"], f"{row['name']}: must hold one choice"
+    helper = next(c for c in elements if c["name"] == "statusSelectionCheck")
+    names = {"ImportOpen": "Open", "ImportOnHold": "On hold", "ImportClosed": "Closed"}
+    defaults = {c["name"]: c["defaultValue"] for c in elements if c["type"] == "Microsoft.Common.CheckBox"}
+    functions = {
+        "__builtins__": {}, "_and": lambda *args: all(args), "_not": lambda value: not value,
+        "coalesce": lambda value, fallback: fallback if value is None else value, "bool": lambda text: text == "true",
+    }
+    for state in product((None, True, False), repeat=4):
+        values = dict(zip((*names, "ImportAllStatuses"), state))
+        shown = []
+        for row in [helper, *rows]:
+            code = re.sub(r"steps\('" + step + r"'\)\.(\w+)", lambda m: f"values['{m.group(1)}']", row["visible"][1:-1])
+            if eval(code.replace("and(", "_and(").replace("not(", "_not("), functions, {"values": values}):
+                shown.append(row.get("defaultValue"))
+        chosen = {n: defaults[n] if v is None else v for n, v in values.items()}
+        expected = "All" if chosen["ImportAllStatuses"] else ", ".join(names[n] for n in names if chosen[n]) or "None"
+        assert shown == [expected], f"status summary shows {shown} for {values}, expected {expected}"
 
 
 def check_integer_bounds(name, parameter, constraints):
@@ -129,6 +159,7 @@ def check_parameter(name, parameter, control, reference, output):
                 assert labels == {"Direct (Microsoft Sentinel only)": "Direct", "Defender compatible": "AlertBacked"}
         if name == "EnableIoCEnrichment":
             assert control["label"] == "Extract entities"
+            assert "Contributor" in control["defaultValue"], f"{name}: the Review + create page must show that Import gets Contributor"
     else:
         assert not options, f"{name}: unexpected allowed values"
         expected_type = {
@@ -232,12 +263,18 @@ def check_form(template, form):
             assert [c["name"] for c in elements if c["name"] in status_names] == [
                 "ImportOpen", "ImportOnHold", "ImportClosed", "ImportAllStatuses",
             ], "status checkbox order differs"
+            check_status_summary(step, elements)
         for control in elements:
+            if control["name"].startswith(SUMMARY):
+                continue
             if control["type"] in ("Microsoft.Common.InfoBox", "Microsoft.Common.TextBlock"):
                 continue
             name = control["name"]
             if name in HELPERS:
                 assert control["constraints"]["required"] is True and control["constraints"]["regex"] == "^$" and control["constraints"]["validationMessage"].strip(), f"{name}: helper must always fail while visible"
+                # With an empty box the portal shows "The value must not be empty." instead of our message.
+                assert control.get("defaultValue") and not re.fullmatch(control["constraints"]["regex"], control["defaultValue"]), f"{name}: an empty box hides the validation message"
+                assert control["label"] == SUMMARY_LABEL, f"{name}: label differs from the summary rows"
                 check_helper_visibility(name, control["visible"], step, elements)
                 continue
             assert name not in controls, f"{name}: duplicate input control"

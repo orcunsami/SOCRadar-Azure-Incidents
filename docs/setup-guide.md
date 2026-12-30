@@ -66,7 +66,7 @@ Check the subscription. Leave every field you are not told to change. The screen
 
     ![Incidents and Sync](images/2-1-incidents-sync.jpg)
 
-14. Select **Additional features** and review the defaults. **Extract entities** adds IP, domain and URL entities to Direct incidents through bookmarks. Defender compatible analytics rules map entities automatically. Select **Review + create** and **Create**. Takes 1-2 minutes.
+14. Select **Additional features** and review the defaults. **Extract entities** adds IP, domain and URL entities to Direct incidents through bookmarks and gives Import the Contributor role. Defender compatible analytics rules map entities automatically. **Review + create** lists the selected alarm statuses. Select **Review + create** and **Create**. Takes 1-2 minutes.
 
 ![Review + create](images/2-1-review.jpg)
 
