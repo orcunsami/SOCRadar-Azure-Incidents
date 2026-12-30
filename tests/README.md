@@ -20,6 +20,8 @@ shape and never runs a workflow action.
 | `test_checkpoint_window.py` | Evaluates the shipped lookback, epoch-start and write expressions with strict workflow types through capped/daily/legacy checkpoint sequences |
 | `mutate_checkpoint_window.py` | Proves daily suppression, blank-value coalesce, capped 7-day clamp and run-start mutations are caught |
 | `mutate_daily_rescan.py` | Breaks the rescan in 10 ways in both template copies; the rescan test must fail each one |
+| `test_ioc_query_size.py` | The indicator query carries at most 300,000 bytes of the alarm, keeps small alarms whole and never reports a cut indicator |
+| `mutate_ioc_query_size.py` | Breaks that query in 5 ways in both template copies; the test must fail each one |
 | `test_lookback_bounds.py` | `InitialLookbackMinutes` is bounded 10 to 10080 in the combined template and the standalone import playbook, the default sits inside, and 10080 is the clamp in `Determine_Lookback` |
 | `mutate_lookback_bounds.py` | Moves each bound and the clamp in both template copies (6 mutations); the bounds test must fail each one |
 | `test_workbook.py` | The workbook renders, its alert stand-in is guarded and its joins give one row per alarm and incident |

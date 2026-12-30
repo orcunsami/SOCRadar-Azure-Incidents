@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""The query that extracts indicators carries the alarm in its own text, so its size must be bounded.
+
+Azure answered 400 for alarms of about 950,000 bytes and accepted 300,000. The template's own
+expression runs here; the queries' own patterns run on the text that Kusto would decode.
+"""
+import base64
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import logicapp_eval  # noqa: E402
+
+REPO = Path(os.environ.get("IOC_QUERY_REPO", Path(__file__).resolve().parents[1]))
+TEMPLATES = ("azuredeploy.json", "Playbooks/SOCRadar-Alarm-Import/azuredeploy.json")
+QUERIES = {
+    "Run_IoC_Regex_Query": "Compose_IoC_Source",
+    "Run_AlertBacked_IoC_Regex_Query": "Compose_AlertBacked_IoC_Source",
+    "BF_Run_IoC_Regex_Query": "BF_Compose_IoC_Source",
+}
+# 300,000 bytes in base64, the largest size seen to work, plus the marker.
+LIMIT = 400_000 + 16
+failures = []
+checks = 0
+
+
+def check(ok, message):
+    global checks
+    checks += 1
+    if not ok:
+        failures.append(message)
+
+
+def walk(node):
+    if isinstance(node, dict):
+        yield node
+        for value in node.values():
+            yield from walk(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from walk(value)
+
+
+def searched(query, source_name, source):
+    """(base64 characters in the query, text the patterns run on)"""
+    sent = logicapp_eval.evaluate(query, {"outputs": {source_name: source}})
+    encoded = re.match(r"print raw = base64_decode_tostring\('([^']*)'\)", sent).group(1)
+    raw = base64.b64decode(encoded).decode("utf-8")
+    strip = re.search(r"extend raw = replace_regex\(raw, @'(.*?)', ''\)", sent)
+    return len(encoded), re.sub(strip.group(1), "", raw) if strip else raw
+
+
+def domains(query, raw):
+    pattern = re.search(r"extend Doms0 = extract_all\(@'(.*?)', tolower\(nourl\)\)", query).group(1)
+    return set(re.findall(pattern, re.sub(r"https?://\S+", " ", raw).lower()))
+
+
+def urls(query, raw):
+    return set(re.findall(re.search(r"extend Urls0 = extract_all\(@'(.*?)', raw\)", query).group(1), raw))
+
+
+FIRST = "first-domain.com 192.0.2.7 https://first.example.com/a "
+SMALL = {
+    "short": FIRST + "text",
+    "unicode": FIRST + "\u6f22\u5b57 \u00fc" * 100,
+    "just under": FIRST + "x " * ((300_000 - len(FIRST)) // 2),
+}
+LARGE = {
+    "ascii 950k": FIRST + '{"user":"u1","v":"abc"},' * 40_000,
+    "ascii just over": FIRST + "x " * 150_000,
+    "some accents": FIRST + "abcdefgh \u00fc" * 60_000,
+    "cjk": FIRST + "\u6f22\u5b57 " * 300_000,
+}
+
+for path in TEMPLATES:
+    doc = json.loads((REPO / path).read_text(encoding="ascii"))
+    for action, source_name in QUERIES.items():
+        found = [n[action] for n in walk(doc) if isinstance(n.get(action), dict) and "inputs" in n[action]]
+        check(len(found) == 1, "%s: expected one %s" % (path, action))
+        if len(found) != 1:
+            continue
+        query = found[0]["inputs"]["body"]["query"]
+        label = "%s %s " % (path, action)
+        for name, source in SMALL.items():
+            check(searched(query, source_name, source)[1] == source, label + name + ": must be searched whole")
+        for name, source in LARGE.items():
+            size, raw = searched(query, source_name, source)
+            check(size <= LIMIT, "%s%s: %d base64 characters in the query" % (label, name, size))
+            check("first-domain.com" in domains(query, raw) and "https://first.example.com/a" in urls(query, raw),
+                  label + name + ": an indicator at the start is lost")
+            check(source.startswith(raw) and len(raw) > 99_000, label + name + ": searched text is not the start of the alarm")
+        # The cut lands inside each of these: "evil-domain.com" must not become "evil-domain.co".
+        for tail in ("evil-domain.com.example.net", "https://evil.example.com/path/to/page"):
+            for offset in range(1, len(tail)):
+                source = (FIRST + "x " * 130_000)[:250_000 - offset - 1] + " " + tail + " y" * 50_000
+                raw = searched(query, source_name, source)[1]
+                check(domains(query, raw) <= {"first-domain.com"} and urls(query, raw) == {"https://first.example.com/a"},
+                      "%scut at %d of %s left a wrong indicator" % (label, offset, tail))
+
+if failures:
+    print("IOC QUERY SIZE CHECK FAILED (%d of %d)" % (len(failures), checks))
+    print(*failures[:20], sep="\n")
+    sys.exit(1)
+print("IoC query size: %d checks passed." % checks)

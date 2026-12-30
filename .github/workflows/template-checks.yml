@@ -102,6 +102,11 @@ jobs:
       - name: Cross-RG role assignments grant the same roles as the same-RG path
         run: python3 tests/test_cross_rg_roles.py
 
+      - name: The indicator query stays small enough for Azure on large alarms
+        run: |
+          python3 tests/test_ioc_query_size.py
+          python3 tests/mutate_ioc_query_size.py
+
       - name: Import cannot lose alarms or duplicate incidents silently
         run: python3 tests/test_import_integrity.py
 

@@ -792,6 +792,8 @@ Defender compatible analytics rules map entities automatically.
 - Bookmark write needs **Microsoft Sentinel Contributor**, which Responder does not include --
   the template assigns Contributor to the import identity when this is `true`.
 - Entities can take a few minutes to appear after the incident is created.
+- An alarm with more than 300,000 bytes of text and content is searched only in its first 250,000
+  characters (100,000 if it is mostly non-Latin text). Defender compatible mode has the same limit.
 - Enrichment failures never block the import -- the incident and audit log are unaffected.
 
 Set `EnableIoCEnrichment=false` to assign the import identity the selected `SentinelRoleLevel`
