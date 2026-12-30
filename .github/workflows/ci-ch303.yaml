@@ -8,8 +8,8 @@ permissions:
   contents: read
 
 env:
-  TIP: 4e3a46b11d3811786d364e6062d7e4459b70aa3b
-  BASE: 88d63ba05778227acd0a1831b6aa5446ba3de892
+  TIP: b718ab4400fdc85e1e152b43c49e238f847cbf28
+  BASE: a86bab0198479f4ea457a38154fa1c4b8fcc49d0
 
 jobs:
   kql:
