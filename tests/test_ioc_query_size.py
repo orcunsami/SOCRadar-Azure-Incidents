@@ -106,9 +106,10 @@ for path in TEMPLATES:
             check(size <= LIMIT, "%s%s: %d base64 characters in the query" % (label, name, size))
             check("first-domain.com" in domains(query, raw) and "https://first.example.com/a" in urls(query, raw),
                   label + name + ": an indicator at the start is lost")
-            check(source.startswith(raw) and len(raw) >= 228_000, label + name + ": searched text is not the start of the alarm")
+            solid = name in ("cjk without spaces", "start just over")  # one endless word: only what is before it stays
+            check(source.startswith(raw) and (len(raw) > 229_000 or solid), label + name + ": searched text is not the start of the alarm")
         # JSON text with commas but no spaces keeps everything before the cut.
-        for sep in ("\\", ",", ";", "<"):
+        for sep in ("\\", ",", ";", "<", "|"):
             packed = "".join("site%d.example.com:user%d%s" % (n, n, sep) for n in range(40_000))
             kept = domains(query, searched(query, source_name, packed)[1])
             check(len(kept) > 15_000, "%s%r: only %d domains kept in text without spaces" % (label, sep, len(kept)))
@@ -121,6 +122,15 @@ for path in TEMPLATES:
                                                   "body": {"Fetch_Backfill_Alarm": {"data": [item]}}})
         check(domains(query, source) == {"evil.com", "two.net", "bad.org", "new.com", "readme.net"},
               label + "line breaks in the content: %s" % sorted(domains(query, source)))
+        plain = {"alarm_text": "x", "content": "C:\\new.com CORP\\root.example.com\nline.org"}
+        source = logicapp_eval.evaluate(compose, {"items": {"For_Each_Alarm": plain, "For_Each_Alarm_AlertBacked": plain},
+                                                  "body": {"Fetch_Backfill_Alarm": {"data": [plain]}}})
+        check(domains(query, source) == {"new.com", "root.example.com", "line.org"},
+              label + "content that is plain text: %s" % sorted(domains(query, source)))
+        # A URL of any length that reaches the cut is left out, never reported half.
+        source = FIRST + "x " * 299_000 + "https://long.example.com/" + "p" * 400_000
+        check(urls(query, searched(query, source_name, source)[1]) == {"https://first.example.com/a"},
+              label + "half of a long URL was reported")
         # The cut lands inside each of these: "evil-domain.com" must not become "evil-domain.co".
         for tail in ("evil-domain.com.example.net", "https://evil.example.com/path/to/page"):
             for offset in range(1, len(tail)):

@@ -14,11 +14,12 @@ CASES = [
     ("non-Latin text cut too late", ",600000,230000)", ",600000,600000)"),
     ("short cut too long", ",600000,230000)", ",600000,240000)"),
     ("first cut not measured", "600000))),933336)", "600000))),1200000)"),
-    ("only spaces end a word", r"<>,;\\\\]{0,1000}#cut#", "]*#cut#"),
+    ("only spaces end a word", r"<>,;|\\\\]*#cut#", "]*#cut#"),
     ("line break kept", r"'\\n', ' '", r"'\\n', '\\n'"),
     ("backslash pair not read first", r"'\\\\', ' '", r"'\\\\', '\\\\'"),
+    ("plain text content read as JSON", "string(createArray(coalesce(", "string(coalesce(coalesce("),
     ("non-Latin text cut away", ",600000,230000)", ",600000,100)"),
-    ("cut word kept", r""" | extend raw = replace_regex(raw, @'[^\\s\"<>,;\\\\]{0,1000}#cut#$', '')""", ""),
+    ("cut word kept", r""" | extend raw = replace_regex(raw, @'[^\\s\"<>,;|\\\\]*#cut#$', '')""", ""),
 ]
 
 missed = 0
